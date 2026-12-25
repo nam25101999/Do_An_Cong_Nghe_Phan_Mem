@@ -37,7 +37,8 @@ export function QuestionBoard({ question, choice, reveal, rivalChoice, rivalName
     </div>
   </div>;
 }
-export function TimerBar({ left, limit }: { left: number; limit: number }) {
+export function TimerBar({ left, limit, paused }: { left: number; limit: number; paused?: boolean }) {
+  if (paused) return <div aria-hidden className="h-7 content-center"><div className="h-2 rounded-sm bg-raised" /></div>;
   const p = Math.min(100, (left / limit) * 100), color = left < 5000 ? 'bg-bad' : left < 10_000 ? 'bg-warn' : 'bg-electric';
   return <div className="flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-sm bg-raised"><div className={cn('h-full rounded-sm transition-[width] duration-100 ease-linear', color)} style={{ width: `${p}%` }} /></div>
     <span role="timer" aria-label={`Còn ${Math.ceil(left / 1000)} giây`} className={cn('w-8 text-right font-display text-xl font-bold tabular-nums', left < 5000 && 'text-bad')}>{Math.ceil(left / 1000)}</span></div>;

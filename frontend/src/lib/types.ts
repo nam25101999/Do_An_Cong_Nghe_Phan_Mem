@@ -10,13 +10,13 @@ export interface Game {
   question: (Question & { remainingMs: number }) | null; reveal: (Reveal & { choice: number | null; correct: boolean; points: number }) | null;
 }
 export interface Unlocked { code: string; name: string; description: string; icon: string; xpReward: number }
-export interface Review { text: string; figure: string | null; options: string[]; answerIndex: number; explanation: string; difficulty: Difficulty; category: string; choice: number | null; correct: boolean; points: number; timeMs: number }
+export interface Review { id: number; text: string; figure: string | null; options: string[]; answerIndex: number; explanation: string; difficulty: Difficulty; category: string; choice: number | null; correct: boolean; points: number; timeMs: number }
 export interface GameResult { id: string; mode: Game['mode']; score: number; correctCount: number; total: number; maxCombo: number; xpEarned: number; unlocked: Unlocked[]; answers: Review[] }
 export interface Side { player: Player; score: number; correctCount: number; maxCombo: number; result: Result; forfeited: boolean; ratingBefore: number; ratingAfter: number; xpEarned: number }
-export interface MatchResult { id: string; type: 'RANKED' | 'PRIVATE'; total: number; me: Side; rival: Side; unlocked: Unlocked[]; answers: Review[] }
+export interface MatchResult { id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT'; total: number; me: Side; rival: Side; unlocked: Unlocked[]; answers: Review[] }
 export interface MatchPlayer extends Player { score: number; correct: number; combo: number; answered: boolean; online: boolean; reconnectMs: number | null; last: { choice: number | null; correct: boolean; points: number } | null }
 export interface MatchState {
-  id: string; type: 'RANKED' | 'PRIVATE'; code: string | null; phase: 'waiting' | 'countdown' | 'question' | 'reveal' | 'saving' | 'ended' | 'cancelled'; note: string | null; index: number; total: number;
+  id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT'; code: string | null; phase: 'waiting' | 'countdown' | 'question' | 'reveal' | 'saving' | 'ended' | 'cancelled'; note: string | null; index: number; total: number;
   remainingMs: number | null; question: Question | null; myChoice: number | null; reveal: Reveal | null; me: MatchPlayer; rival: MatchPlayer | null;
 }
 export interface ArenaState { searching: { waitedMs: number; players: number } | null; match: MatchState | null }
@@ -33,8 +33,21 @@ export const DIFFICULTY: Record<Difficulty, { label: string; className: string }
   EASY: { label: 'Dễ', className: 'text-good border-good/40' }, MEDIUM: { label: 'Vừa', className: 'text-electric border-electric/40' },
   HARD: { label: 'Khó', className: 'text-warn border-warn/40' }, EXPERT: { label: 'Chuyên gia', className: 'text-bad border-bad/40' },
 };
-export const MODE: Record<string, string> = { SOLO: 'Chơi đơn', DAILY: 'Thử thách ngày', ENDLESS: 'Sinh tồn', RANKED: 'Đấu hạng 1v1', PRIVATE: 'Phòng riêng' };
+export const MODE: Record<string, string> = { SOLO: 'Chơi đơn', DAILY: 'Thử thách ngày', ENDLESS: 'Sinh tồn', RANKED: 'Đấu hạng 1v1', PRIVATE: 'Phòng riêng', TOURNAMENT: 'Giải đấu' };
 export const RESULT: Record<Result, { label: string; className: string }> = { WIN: { label: 'Thắng', className: 'text-good' }, LOSE: { label: 'Thua', className: 'text-bad' }, DRAW: { label: 'Hòa', className: 'text-warn' } };
 export const num = (n: number) => n.toLocaleString('vi-VN');
 export const percent = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');
 export const when = (s: string) => new Date(s).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+export interface MissionGroup { scope: 'DAILY' | 'WEEKLY'; resetsAt: string; missions: { code: string; name: string; target: number; xp: number; progress: number; claimed: boolean }[] }
+export interface Season { key: string; endsAt: string; rewards: { tier: string; xp: number }[]; past: { key: string; rank: number; rating: number; tier: string; xpReward: number }[] }
+export type TournamentStatus = 'OPEN' | 'RUNNING' | 'FINISHED' | 'CANCELLED';
+export interface TournamentRow { id: string; name: string; size: number; status: TournamentStatus; startsAt: string; players: number; joined: boolean; winner: string | null }
+export interface Tournament { id: string; name: string; size: number; status: TournamentStatus; startsAt: string; joined: boolean; prizes: { place: number; xp: number }[]; players: (Player & { seed: number | null; place: number | null })[]; matches: { round: number; slot: number; a: string | null; b: string | null; winner: string | null; live: boolean }[] }
+export const TOURNAMENT_STATUS: Record<TournamentStatus, { label: string; className: string }> = { OPEN: { label: 'Đang nhận đăng ký', className: 'text-good' }, RUNNING: { label: 'Đang diễn ra', className: 'text-warn' }, FINISHED: { label: 'Đã kết thúc', className: 'text-muted-foreground' }, CANCELLED: { label: 'Đã hủy', className: 'text-bad' } };
+export const REASON = { WRONG_ANSWER: 'Đáp án sai', UNCLEAR: 'Đề khó hiểu', TYPO: 'Lỗi chính tả', OFFENSIVE: 'Nội dung không phù hợp' } as const;
+export const seasonName = (key: string) => `Mùa tháng ${Number(key.slice(6))}/${key.slice(1, 5)}`;
+export function timeLeft(iso: string) {
+  const m = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m % 60} phút` : `${m} phút`;
+}

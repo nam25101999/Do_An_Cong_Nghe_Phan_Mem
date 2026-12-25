@@ -8,8 +8,10 @@
 - **Thử thách ngày**: một đề chung cho mọi người, mỗi người một lượt, đổi đề lúc 0 giờ (giờ Việt Nam).
 - **Sinh tồn**: ba mạng, câu hỏi khó dần.
 - **Đấu 1v1**: ghép trận theo điểm hạng, hoặc tạo phòng và mời bạn bằng mã. Xử lý mất kết nối, hết giờ, bỏ cuộc.
-- XP, cấp độ, bậc hạng Elo, thành tựu, chuỗi ngày, bảng xếp hạng tuần và toàn cầu.
-- **Quản trị**: thống kê, câu hỏi, chủ đề, người chơi.
+- **Giải đấu** loại trực tiếp 4, 8 hoặc 16 người, trận tự mở khi đến lượt.
+- XP, cấp độ, bậc hạng Elo, thành tựu, chuỗi ngày, nhiệm vụ ngày và tuần, mùa giải theo tháng.
+- Bảng xếp hạng tuần, mùa, toàn cầu và điểm hạng.
+- **Quản trị**: thống kê, câu hỏi, báo lỗi từ người chơi, chủ đề, người chơi, giải đấu, theo dõi hệ thống.
 
 ## Công nghệ
 
@@ -32,7 +34,7 @@ npm run dev         # web http://localhost:5173, API http://localhost:4000
 
 Tài khoản demo do lệnh `db:setup` tạo: `minhanh@brainarena.local`, `quocbao@brainarena.local` và `admin@brainarena.local` (quản trị). Mật khẩu là giá trị `SEED_DEMO_PASSWORD` trong `backend/.env`. Các tài khoản này không được tạo khi `NODE_ENV=production`.
 
-Muốn thử đấu 1v1 trên một máy, đăng nhập hai tài khoản ở hai trình duyệt khác nhau, hoặc một cửa sổ thường và một cửa sổ ẩn danh.
+Muốn thử đấu 1v1 trên một máy, mở `http://localhost:5173` và `http://127.0.0.1:5173` rồi đăng nhập hai tài khoản khác nhau. Hai địa chỉ này giữ phiên đăng nhập riêng.
 
 ## Lệnh
 
@@ -53,3 +55,5 @@ Muốn thử đấu 1v1 trên một máy, đăng nhập hai tài khoản ở hai
 ## Giới hạn hiện tại
 
 Trận 1v1 đang diễn ra nằm trong bộ nhớ của một tiến trình máy chủ. Khởi động lại máy chủ thì trận dở dang bị hủy (không tính điểm), và chưa chạy được nhiều máy chủ song song cho phần đấu.
+
+Khi đưa lên mạng, proxy ngoài cùng (nginx, Caddy…) phải tự ghi đè `X-Forwarded-For`, nếu không giới hạn theo IP có thể bị né. Tình trạng và lỗi còn tồn tại nằm trong `PROJECT_STATUS.md` và `BUGS.md`.

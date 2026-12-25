@@ -1,4 +1,6 @@
 import { startApp } from './harness.js';
+import { missionGain, missionsFor } from '../src/game/missions.js';
+import { SeasonService } from '../src/seasons/season.service.js';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
@@ -36,6 +38,14 @@ test('đăng ký, đăng nhập, đăng xuất và kiểm tra dữ liệu', asyn
   assert.notEqual(a.cookie, old); assert.equal((await a.get('/history')).status, 200);
   const kept = a.cookie; await a.post('/auth/logout'); a.cookie = kept;
   assert.equal((await a.get('/history')).status, 401, 'phiên đã đăng xuất không dùng lại được');
+});
+test('đoán mật khẩu: bị chặn theo tài khoản dù giả IP khác nhau', async () => {
+  await t.player('bi_do'); await t.player('hang_xom');
+  const x = t.anonymous(), login = (email: string, password: string, i: number) => x.call('POST', '/auth/login', { email: `${email}@test.local`, password }, { 'x-forwarded-for': `9.9.9.${i}` });
+  const tries = await Promise.all(Array.from({ length: 14 }, (_, i) => login('bi_do', 'doan-mo-ne', i)));
+  assert.deepEqual([401, 429].map(s => tries.filter(r => r.status === s).length), [10, 4]);
+  assert.equal((await login('bi_do', 'mat-khau-test', 99)).status, 429, 'đang bị chặn thì đúng mật khẩu cũng phải chờ');
+  assert.equal((await login('hang_xom', 'mat-khau-test', 99)).status, 200, 'tài khoản khác không bị ảnh hưởng');
 });
 test('chặn người lạ, trang web lạ và người không phải quản trị viên', async () => {
   const x = t.anonymous(), p = await t.player('nguoi_thuong');
@@ -123,11 +133,47 @@ test('bỏ ván đơn không được điểm, chuỗi ngày tính đúng', asyn
     u = await t.db.user.findUniqueOrThrow({ where: { id: p.id } }); assert.equal(u.streak, want);
   }
 });
+test('nhiệm vụ: đủ tiến độ mới nhận thưởng, chỉ nhận một lần', async () => {
+  const p = await t.player('nhiem_vu'), now = new Date(), [daily] = missionsFor(now), m = daily!.missions[0]!;
+  assert.equal((await p.get('/missions')).body.length, 2);
+  assert.equal((await p.post('/missions/claim', { code: m.code })).status, 409); assert.equal((await p.post('/missions/claim', { code: 'bia-ra' })).status, 404);
+  const s = (await p.post('/games', { mode: 'SOLO' })).body; await play(p, s, () => true);
+  const row = async (code: string) => (await p.get('/missions')).body.flatMap((g: any) => g.missions).find((x: any) => x.code === code);
+  const result = (await p.get(`/games/${s.id}/result`)).body, game = { mode: 'SOLO' as const, score: result.score, correct: 10, total: 10, maxCombo: 10, at: now };
+  for (const x of missionsFor(now).flatMap(g => g.missions)) assert.equal((await row(x.code)).progress, Math.min(x.target, missionGain(x, game)), x.code);
+  await t.db.missionProgress.upsert({ where: { userId_period_code: { userId: p.id, period: daily!.period, code: m.code } }, create: { userId: p.id, period: daily!.period, code: m.code, progress: m.target }, update: { progress: m.target } });
+  const before = (await t.db.user.findUniqueOrThrow({ where: { id: p.id } })).xp;
+  const tries = await Promise.all([1, 2, 3, 4, 5].map(() => p.post('/missions/claim', { code: m.code })));
+  assert.equal(tries.filter(r => r.status === 200).length, 1, 'bấm năm lần chỉ nhận một lần'); assert.equal((await t.db.user.findUniqueOrThrow({ where: { id: p.id } })).xp, before + m.xp);
+  assert.equal((await row(m.code)).claimed, true);
+});
+test('mùa giải: chốt đúng một lần, trao thưởng và co điểm hạng', async () => {
+  const seasons = t.app.get(SeasonService), [a, b, c] = [await t.player('mua_a'), await t.player('mua_b'), await t.player('mua_c')], at = new Date('2031-03-15T05:00:00Z');
+  await t.db.user.update({ where: { id: a.id }, data: { rating: 1300 } }); await t.db.user.update({ where: { id: b.id }, data: { rating: 900 } });
+  await t.db.match.create({ data: { type: 'RANKED', status: 'FINISHED', finishedAt: at, questionIds: [], participants: { create: [a, b].map(p => ({ userId: p.id, ratingBefore: 1000 })) } } });
+  const april = new Date('2031-04-02T05:00:00Z'), counts = await Promise.all([seasons.closePrevious(april), seasons.closePrevious(april)]);
+  assert.deepEqual(counts.sort(), [0, 2]); assert.equal(await seasons.closePrevious(april), 0);
+  const users = await Promise.all([a, b, c].map(p => t.db.user.findUniqueOrThrow({ where: { id: p.id } }))); assert.deepEqual(users.map(u => u.rating), [1150, 950, 1000]);
+  const past = (await a.get('/season')).body.past; assert.deepEqual(past, [{ key: 'S2031-03', rank: 1, rating: 1300, tier: 'Vàng', xpReward: 350 }]); assert.ok(users[0]!.xp >= 350);
+  assert.equal(users[2]!.xp, 0, 'không đấu hạng thì không có thưởng mùa');
+});
+test('báo lỗi câu hỏi và theo dõi hệ thống', async () => {
+  const p = await t.player('bao_loi'), admin = await t.player('kiem_duyet'); await t.db.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
+  const s = (await p.post('/games', { mode: 'ENDLESS' })).body; await play(p, s, () => false);
+  const q = (await p.get(`/games/${s.id}/result`)).body.answers[0], unseen = await t.db.question.findFirstOrThrow({ where: { answers: { none: { userId: p.id } } } });
+  assert.equal((await p.post(`/questions/${unseen.id}/report`, { reason: 'TYPO' })).status, 403); assert.equal((await p.post(`/questions/${q.id}/report`, { reason: 'SAI' })).status, 400);
+  assert.equal((await p.post(`/questions/${q.id}/report`, { reason: 'TYPO', note: 'Sai dấu' })).status, 200); await p.post(`/questions/${q.id}/report`, { reason: 'UNCLEAR' });
+  assert.equal((await p.get('/admin/reports')).status, 403); assert.equal((await p.get('/admin/system')).status, 403);
+  const open = (await admin.get('/admin/reports')).body; assert.deepEqual(open.map((r: any) => [r.reason, r.question.id]), [['UNCLEAR', q.id]], 'mỗi người một báo cáo cho mỗi câu');
+  assert.equal((await admin.post(`/admin/reports/${open[0].id}/close`, { status: 'RESOLVED' })).status, 200); assert.equal((await admin.get('/admin/reports')).body.length, 0);
+  assert.equal((await admin.call('POST', '/admin/questions', undefined, { 'content-type': 'application/json' })).status, 400);
+  const sys = (await admin.get('/admin/system')).body; assert.ok(sys.requests > 0 && sys.dbMs >= 0); assert.equal(sys.audit[0].admin, 'Người kiem_duyet'); assert.deepEqual(sys.recentErrors, [], 'không có lỗi 500 nào trong cả bộ test');
+});
 test('quản trị: câu hỏi, chủ đề, người chơi, thống kê', async () => {
   const admin = await t.player('quan_tri'), victim = await t.player('bi_khoa');
   await t.db.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
   const stats = (await admin.get('/admin/stats')).body;
-  assert.equal(stats.questions, 120); assert.equal(stats.daily.length, 7); assert.ok(stats.daily[6].games > 0);
+  assert.equal(stats.questions, t.questionCount); assert.equal(stats.daily.length, 7); assert.ok(stats.daily[6].games > 0);
   const cat = await admin.post('/admin/categories', { name: 'Đố vui dân gian', icon: 'puzzle' });
   assert.deepEqual([cat.status, cat.body.slug], [201, 'do-vui-dan-gian']);
   assert.equal((await admin.post('/admin/categories', { name: 'Đố vui dân gian' })).status, 409);

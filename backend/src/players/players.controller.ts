@@ -4,7 +4,7 @@ import { displayName } from '../auth/auth.controller.js';
 import { Me } from '../auth/auth.guard.js';
 import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
-import { weekKey } from '../core/time.js';
+import { seasonKey, weekKey } from '../core/time.js';
 import { Zod } from '../core/zod.pipe.js';
 import { metricValue } from '../game/achievements.js';
 import { tierOf } from '../game/scoring.js';
@@ -13,7 +13,7 @@ import { publicMe, publicPlayer } from './player.view.js';
 
 export const AVATARS = ['fox', 'owl', 'tiger', 'panda', 'whale', 'dragon', 'cat', 'robot', 'lion', 'wolf'] as const;
 const profileBody = z.object({ displayName, avatar: z.enum(AVATARS) });
-const boardQuery = z.object({ period: z.enum(['all', 'week', 'rating']).default('all') });
+const boardQuery = z.object({ period: z.enum(['all', 'week', 'season', 'rating']).default('all') });
 const TOP = 50;
 
 @Controller()
@@ -29,7 +29,7 @@ export class PlayersController {
       const ranked = me.wins + me.losses + me.draws > 0;
       return { entries, me: ranked ? { rank: 1 + await this.db.user.count({ where: { ...played, rating: { gt: me.rating } } }), score: me.rating } : null };
     }
-    const key = period === 'week' ? weekKey(new Date()) : 'ALL';
+    const key = period === 'week' ? weekKey(new Date()) : period === 'season' ? seasonKey(new Date()) : 'ALL';
     const [entries, mine] = await Promise.all([
       this.cache.remember(`board:${key}`, 10, async () => (await this.db.ranking.findMany({ where: { period: key, user: { banned: false } }, orderBy: [{ score: 'desc' }, { userId: 'asc' }], take: TOP, include: { user: true } }))
         .map((r, i) => ({ rank: i + 1, ...publicPlayer(r.user), score: r.score }))),

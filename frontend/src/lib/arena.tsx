@@ -14,11 +14,16 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(false), socket = useRef<Socket | null>(null);
   useEffect(() => {
     const s = io({ path: '/api/socket', addTrailingSlash: false });
+    let kicked = false, retry: ReturnType<typeof setTimeout>;
     socket.current = s;
-    s.on('connect', () => setOnline(true));
-    s.on('disconnect', reason => { setOnline(false); if (reason === 'io server disconnect') toast.error('Bạn đã bị ngắt khỏi đấu trường'); });
+    s.on('connect', () => { kicked = false; setOnline(true); });
+    s.on('disconnect', reason => { setOnline(false); 
+      // Máy chủ chủ động ngắt: vừa đổi mật khẩu thì nối lại được bằng phiên mới, bị khóa hoặc phiên cũ thì không.
+      if (reason === 'io server disconnect') { kicked = true; retry = setTimeout(() => s.connect(), 1500); }
+    });
+    s.on('connect_error', () => { if (kicked) toast.error('Phiên đăng nhập đã hết, hãy đăng nhập lại'); kicked = false; });
     s.on('arena:state', (next: ArenaState) => setState({ state: next, receivedAt: performance.now() }));
-    return () => { s.disconnect(); };
+    return () => { clearTimeout(retry); s.disconnect(); };
   }, []);
   const send = useCallback(async (event: string, body?: unknown) => {
     try {

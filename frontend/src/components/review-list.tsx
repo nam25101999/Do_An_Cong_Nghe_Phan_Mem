@@ -1,5 +1,6 @@
 import { Check, Clock, X } from 'lucide-react';
 import { DifficultyTag, Figure } from './bits';
+import { ReportButton } from './report-button';
 import { num, type Review } from '@/lib/types';
 
 export function ReviewList({ answers }: { answers: Review[] }) {
@@ -10,6 +11,6 @@ export function ReviewList({ answers }: { answers: Review[] }) {
       <div className="grid gap-3 border-t p-4">{a.figure && <Figure value={a.figure} />}
         <p><span className="text-muted-foreground">Đáp án đúng: </span><strong className="text-good">{a.options[a.answerIndex]}</strong></p>
         {!a.correct && <p><span className="text-muted-foreground">Bạn chọn: </span>{a.choice === null ? 'chưa kịp trả lời' : a.options[a.choice]}</p>}
-        <p className="max-w-prose">{a.explanation}</p><div className="flex items-center gap-3 text-sm text-muted-foreground"><DifficultyTag value={a.difficulty} />{a.category}<span>{(a.timeMs / 1000).toFixed(1).replace('.', ',')} giây</span></div></div>
+        <p className="max-w-prose">{a.explanation}</p><div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><DifficultyTag value={a.difficulty} />{a.category}<span>{(a.timeMs / 1000).toFixed(1).replace('.', ',')} giây</span><ReportButton id={a.id} text={a.text} /></div></div>
     </details>)}</section>;
 }

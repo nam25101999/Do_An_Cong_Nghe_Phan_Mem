@@ -11,7 +11,7 @@ export class QuestionService {
     return this.db.question.findMany({ where: { active: true, ...(categorySlug && { category: { slug: categorySlug } }) }, select: { id: true, difficulty: true } });
   }
   async recentIds(userIds: string[]) {
-    const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 40, select: { questionId: true } });
+    const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 200, select: { questionId: true } });
     return new Set(rows.map(r => r.questionId));
   }
   async choose(count: number, o: { categorySlug?: string | null; difficulty?: Difficulty | null; userIds?: string[] } = {}) {

@@ -2,8 +2,10 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { z } from 'zod';
 import { ArenaGateway } from '../arena/arena.gateway.js';
 import { AdminOnly, Me } from '../auth/auth.guard.js';
+import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
 import { Zod } from '../core/zod.pipe.js';
+import { AuditService } from '../system/audit.service.js';
 import type { User } from '../generated/prisma/client.js';
 import { publicPlayer } from '../players/player.view.js';
 
@@ -29,10 +31,12 @@ const duplicate = (message: string) => (e: { code?: string }): never => {
 @AdminOnly()
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly db: Db, private readonly gateway: ArenaGateway) {}
+  constructor(private readonly db: Db, private readonly cache: Cache, private readonly gateway: ArenaGateway, private readonly audit: AuditService) {}
 
   @Get('stats')
-  async stats() {
+  stats() { return this.cache.remember('admin:stats', 30, () => this.loadStats()); }
+
+  private async loadStats() {
     const week = new Date(Date.now() - 7 * 86_400_000);
     const [users, newUsers, questions, games, matches, answers, correct, daily, hardest] = await Promise.all([
       this.db.user.count(), this.db.user.count({ where: { createdAt: { gte: week } } }), this.db.question.count({ where: { active: true } }),
@@ -60,6 +64,7 @@ export class AdminController {
     if (id === me.id) throw new ConflictException('Bạn không thể tự đổi quyền hoặc khóa tài khoản của mình');
     const u = await this.db.user.update({ where: { id }, data }).catch(duplicate(''));
     if (data.banned) { await this.db.loginSession.deleteMany({ where: { userId: id } }); this.gateway.kick(id); }
+    await this.audit.log(me, `Cập nhật @${u.username}: ${data.role ? `quyền ${data.role}` : ''}${data.banned === undefined ? '' : data.banned ? 'khóa tài khoản' : 'mở khóa'}`);
     return { id: u.id, role: u.role, banned: u.banned };
   }
 
@@ -69,17 +74,25 @@ export class AdminController {
     const [total, rows] = await Promise.all([this.db.question.count({ where }), this.db.question.findMany({ where, orderBy: { id: 'desc' }, skip: (f.page - 1) * PAGE, take: PAGE, include: { category: true } })]);
     return { total, pages: Math.max(1, Math.ceil(total / PAGE)), rows };
   }
-  @Post('questions') createQuestion(@Body(new Zod(questionBody)) data: z.output<typeof questionBody>) { return this.db.question.create({ data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt')); }
+  @Post('questions')
+  async createQuestion(@Me() me: User, @Body(new Zod(questionBody)) data: z.output<typeof questionBody>) {
+    const q = await this.db.question.create({ data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt'));
+    await this.audit.log(me, `Thêm câu hỏi số ${q.id}`);
+    return q;
+  }
   @Put('questions/:id')
-  async updateQuestion(@Param('id', ParseIntPipe) id: number, @Body(new Zod(questionBody)) data: z.output<typeof questionBody>) {
-    return this.db.question.update({ where: { id }, data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt'));
+  async updateQuestion(@Me() me: User, @Param('id', ParseIntPipe) id: number, @Body(new Zod(questionBody)) data: z.output<typeof questionBody>) {
+    const q = await this.db.question.update({ where: { id }, data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt'));
+    await this.audit.log(me, `Sửa câu hỏi số ${id}`);
+    return q;
   }
   // Câu đã có người trả lời thì chỉ ẩn đi, để lịch sử các ván cũ không bị hỏng.
   @Delete('questions/:id')
-  async deleteQuestion(@Param('id', ParseIntPipe) id: number) {
+  async deleteQuestion(@Me() me: User, @Param('id', ParseIntPipe) id: number) {
     const used = await this.db.gameAnswer.count({ where: { questionId: id } }) + await this.db.gameSession.count({ where: { questionIds: { has: id } } }) + await this.db.dailyChallenge.count({ where: { questionIds: { has: id } } }) + await this.db.match.count({ where: { questionIds: { has: id } } });
     if (used) await this.db.question.update({ where: { id }, data: { active: false } }).catch(duplicate(''));
     else await this.db.question.delete({ where: { id } }).catch(duplicate(''));
+    await this.audit.log(me, `${used ? 'Ẩn' : 'Xóa'} câu hỏi số ${id}`);
     return { hidden: used > 0 };
   }
 

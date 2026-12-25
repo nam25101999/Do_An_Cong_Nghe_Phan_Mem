@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Db } from '../core/db.service.js';
 import { ProgressService } from '../game/progress.service.js';
 import { QuestionService } from '../game/question.service.js';
+import type { MatchType } from '../generated/prisma/client.js';
 import { eloDelta } from '../game/scoring.js';
 import { publicPlayer } from '../players/player.view.js';
 import { MatchRoom, TIMINGS, type Outcome, type PlayerCard, type RoomHooks, type Timings } from './match-room.js';
@@ -18,6 +19,9 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   timings: Timings = TIMINGS;
   send: (userId: string, event: string, payload: unknown) => void = () => {};
   isOnline: (userId: string) => boolean = () => true;
+  onlineCount: () => number = () => 0;
+  // Giải đấu đăng ký để biết ai đi tiếp; chạy sau khi kết quả đã được lưu.
+  onTournamentResult: (matchId: string, winnerId: string) => void = () => {};
   private readonly log = new Logger('Arena');
   private readonly queue = new Matchmaker();
   private readonly rooms = new Map<string, MatchRoom>();
@@ -32,9 +36,9 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   }
   onModuleDestroy() { clearInterval(this.ticker); for (const r of this.rooms.values()) r.dispose(); }
 
-  private async card(userId: string): Promise<PlayerCard> {
+  private async card(userId: string, allowBanned = false): Promise<PlayerCard> {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
-    if (u.banned) throw new ArenaError('Tài khoản này đang bị khóa');
+    if (u.banned && !allowBanned) throw new ArenaError('Tài khoản này đang bị khóa');
     return { userId, ...publicPlayer(u) };
   }
   private assertFree(userId: string) { if (this.byUser.has(userId)) throw new ArenaError('Bạn đang ở trong một trận hoặc một phòng khác'); }
@@ -80,8 +84,22 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     this.byUser.set(userId, room);
     room.join(card);
   }
-  private open(type: 'RANKED' | 'PRIVATE', code: string | null) {
-    const room = new MatchRoom(randomUUID(), type, code, this.hooks, this.timings);
+  // Mở trận của giải đấu. Trả về null nếu một trong hai người còn đang đấu trận khác.
+  async openTournamentRoom(userIds: [string, string]): Promise<string | null> {
+    const cards = [await this.card(userIds[0], true), await this.card(userIds[1], true)];
+    for (const id of userIds) { const r = this.byUser.get(id); if (r?.phase === 'waiting') r.cancel('Phòng đã đóng vì trận giải đấu của bạn bắt đầu'); }
+    if (userIds.some(id => this.byUser.has(id))) return null;
+    const room = this.open('TOURNAMENT', null);
+    for (const id of userIds) { this.queue.remove(id); this.byUser.set(id, room); }
+    for (const c of cards) room.join(c);
+    for (const id of userIds) if (!this.isOnline(id)) room.disconnect(id);
+    return room.id;
+  }
+  get status() { return { online: this.onlineCount(), searching: this.queue.size, rooms: this.rooms.size }; }
+  isLive(matchId: string) { return this.rooms.has(matchId); }
+  private open(type: MatchType, code: string | null) {
+    const timings = type === 'TOURNAMENT' ? { ...this.timings, reconnectMs: this.timings.reconnectMs * 3 } : this.timings; // giải đấu chờ người vắng lâu hơn
+    const room = new MatchRoom(randomUUID(), type, code, this.hooks, timings);
     this.rooms.set(room.id, room);
     return room;
   }
@@ -119,7 +137,10 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
         participants: { create: [...room.players.values()].map(p => ({ userId: p.card.userId, ratingBefore: p.card.rating })) } } });
       return this.questions.getMany(ids);
     },
-    finish: (room, o) => this.save(room, o),
+    finish: async (room, o) => {
+      await this.save(room, o);
+      if (room.type === 'TOURNAMENT') this.onTournamentResult(room.id, [...o.results].find(([, r]) => r === 'WIN')![0]);
+    },
   };
   private async save(room: MatchRoom, { results, forfeitedBy }: Outcome) {
     const at = new Date(), players = [...room.players.values()].sort((a, b) => (a.card.userId < b.card.userId ? -1 : 1)); // khóa theo thứ tự cố định để hai trận không chờ nhau

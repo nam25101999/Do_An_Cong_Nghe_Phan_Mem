@@ -1,9 +1,12 @@
-// Ngân hàng câu hỏi gốc: 5 chủ đề × 4 độ khó × 6 câu = 120 câu.
+// Ngân hàng câu hỏi gốc: 120 câu viết tay, thêm các câu trong more-questions.ts.
 // Mỗi câu: [đề bài, [ĐÁP ÁN ĐÚNG, sai, sai, sai], giải thích, hình?]. Lệnh seed tự đổi vị trí đáp án đúng.
-type Row = [text: string, options: [string, string, string, string], explanation: string, figure?: string];
+import type { Difficulty } from '../src/generated/prisma/client.js';
+import { MORE } from './more-questions.js';
+
+export type Row = [text: string, options: [string, string, string, string], explanation: string, figure?: string];
 interface Bank { slug: string; name: string; description: string; icon: string; EASY: Row[]; MEDIUM: Row[]; HARD: Row[]; EXPERT: Row[] }
 
-export const BANK: Bank[] = [
+const BASE: Bank[] = [
   { slug: 'iq', name: 'IQ', description: 'Dãy số, quy luật và phép tương tự', icon: 'brain',
     EASY: [
       ['Số tiếp theo của dãy 2, 4, 6, 8, … là số nào?', ['10', '9', '12', '16'], 'Mỗi số lớn hơn số trước 2 đơn vị: 8 + 2 = 10.'],
@@ -170,6 +173,14 @@ export const BANK: Bank[] = [
       ['Phần lớn khí ozon bảo vệ Trái Đất nằm ở tầng khí quyển nào?', ['Tầng bình lưu', 'Tầng đối lưu', 'Tầng trung lưu', 'Tầng nhiệt'], 'Lớp ozon tập trung ở tầng bình lưu, độ cao khoảng 15 đến 35 km.'],
     ] },
 ];
+
+// Câu viết tay ở trên cộng với câu ở more-questions.ts.
+export const BANK: Bank[] = BASE.map(c => {
+  const more = MORE[c.slug]!, seen = new Set<string>();
+  // Câu sinh tự động có thể trùng đề với câu viết tay; giữ câu đầu tiên.
+  const merge = (level: Difficulty) => [...c[level], ...more[level]].filter(([text]) => !seen.has(text) && seen.add(text));
+  return { ...c, EASY: merge('EASY'), MEDIUM: merge('MEDIUM'), HARD: merge('HARD'), EXPERT: merge('EXPERT') };
+});
 
 // [mã, tên, mô tả, biểu tượng, số liệu, mốc, thưởng XP]. Các số liệu có trong src/game/achievements.ts
 export const ACHIEVEMENTS: [string, string, string, string, string, number, number][] = [

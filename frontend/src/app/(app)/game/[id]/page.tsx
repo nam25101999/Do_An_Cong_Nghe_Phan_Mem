@@ -9,6 +9,7 @@ import { Confirm } from '@/components/confirm';
 import { QuestionBoard, TimerBar } from '@/components/question-board';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
+import { play } from '@/lib/sound';
 import { num, type Game } from '@/lib/types';
 import { useCountdown } from '@/lib/use-countdown';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,7 @@ export default function GamePage() {
   const { id } = useParams<{ id: string }>(), router = useRouter(), client = useQueryClient(), key = ['game', id];
   const { data: game, error, refetch } = useQuery({ queryKey: key, queryFn: () => api<Game>(`/games/${id}`), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false });
   const [picked, setPicked] = useState<number | null>(null);
-  const put = (g: Game) => { client.setQueryData(key, g); setPicked(null); };
+  const put = (g: Game) => { if (g.reveal) play(g.reveal.correct ? 'right' : 'wrong'); client.setQueryData(key, g); setPicked(null); };
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) => api<Game>(`/games/${id}/${path}`, { method: 'POST', body: body ?? {} }), onSuccess: put,
     // Trạng thái lệch với máy chủ (ví dụ đang mở hai tab): lấy lại trạng thái thật.
@@ -43,7 +44,7 @@ export default function GamePage() {
       {game.mode === 'ENDLESS' && <span role="img" aria-label={`Còn ${game.lives} mạng`} className="flex gap-1">{[0, 1, 2].map(i => <Heart key={i} className={cn('size-5 transition-colors', i < game.lives ? 'fill-bad text-bad' : 'text-input')} />)}</span>}
       {game.combo > 1 && <span key={game.combo} className="flex animate-pop items-center gap-1 font-display font-bold text-warn"><Flame aria-hidden className="size-5" />{game.combo} câu liền</span>}
       <p className="font-display text-2xl font-bold tabular-nums"><span className="sr-only">Điểm </span>{num(game.score)}</p></header>
-    <TimerBar left={asking ? left : 0} limit={question.limitMs} />
+    <TimerBar left={left} limit={question.limitMs} paused={!asking} />
     <QuestionBoard question={question} choice={reveal ? reveal.choice : picked} reveal={reveal} disabled={isPending} onChoose={answer} />
     <div aria-live="polite">{reveal && <div className="flex animate-rise flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4"><div className="min-w-60 flex-1"><p className={cn('font-display text-lg font-bold', reveal.correct ? 'text-good' : 'text-bad')}>{reveal.correct ? `Chính xác! +${num(reveal.points)}` : reveal.choice === null ? 'Hết giờ' : 'Chưa đúng'}</p><p className="mt-1">{reveal.explanation}</p></div><Button size="lg" onClick={next} disabled={isPending}>{over ? 'Xem kết quả' : 'Câu tiếp theo'}<ArrowRight /></Button></div>}</div>
     {!reveal && <p className="text-center text-sm text-muted-foreground max-sm:hidden">Bấm phím 1 đến {question.options.length} để chọn nhanh</p>}

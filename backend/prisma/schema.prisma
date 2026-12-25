@@ -36,6 +36,7 @@ enum SessionStatus {
 enum MatchType {
   RANKED
   PRIVATE
+  TOURNAMENT
 }
 
 enum MatchStatus {
@@ -43,6 +44,26 @@ enum MatchStatus {
   ACTIVE
   FINISHED
   CANCELLED
+}
+
+enum TournamentStatus {
+  OPEN
+  RUNNING
+  FINISHED
+  CANCELLED
+}
+
+enum ReportReason {
+  WRONG_ANSWER
+  UNCLEAR
+  TYPO
+  OFFENSIVE
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
 }
 
 enum MatchResult {
@@ -85,6 +106,14 @@ model User {
   matches      MatchParticipant[]
   rankings     Ranking[]
   achievements UserAchievement[]
+  missions     MissionProgress[]
+  seasons      SeasonResult[]
+  tournaments  TournamentEntry[]
+  reports      QuestionReport[]
+  adminActions AuditLog[]
+
+  @@index([rating(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model LoginSession {
@@ -121,6 +150,7 @@ model Question {
   updatedAt   DateTime     @updatedAt
   category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   answers     GameAnswer[]
+  reports     QuestionReport[]
 
   @@unique([categoryId, text])
   @@index([active, difficulty, categoryId])
@@ -181,6 +211,7 @@ model GameAnswer {
   @@unique([sessionId, orderIndex])
   @@unique([matchId, userId, orderIndex])
   @@index([questionId])
+  @@index([userId, id(sort: Desc)])
 }
 
 model Match {
@@ -195,6 +226,7 @@ model Match {
   answers      GameAnswer[]
 
   @@index([status])
+  @@index([type, finishedAt])
 }
 
 model MatchParticipant {
@@ -215,7 +247,7 @@ model MatchParticipant {
   @@index([userId])
 }
 
-// period: "ALL" cho toàn thời gian, "2026-W52" cho từng tuần.
+// period: "ALL" cho toàn thời gian, "2026-W52" cho từng tuần, "S2026-12" cho từng mùa (mỗi tháng một mùa).
 model Ranking {
   userId String @db.Uuid
   period String @db.VarChar(8)
@@ -246,4 +278,113 @@ model UserAchievement {
   achievement Achievement @relation(fields: [code], references: [code], onDelete: Cascade)
 
   @@id([userId, code])
+}
+
+// Tiến độ nhiệm vụ. period là ngày "2026-12-26" hoặc tuần "2026-W52"; danh sách nhiệm vụ nằm trong src/missions.
+model MissionProgress {
+  userId    String    @db.Uuid
+  period    String    @db.VarChar(10)
+  code      String    @db.VarChar(30)
+  progress  Int       @default(0)
+  claimedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, period, code])
+}
+
+model Season {
+  key      String         @id @db.VarChar(8) // S2026-12
+  closedAt DateTime       @default(now())
+  results  SeasonResult[]
+}
+
+model SeasonResult {
+  seasonKey String @db.VarChar(8)
+  userId    String @db.Uuid
+  rank      Int
+  rating    Int
+  tier      String @db.VarChar(20)
+  xpReward  Int
+  season    Season @relation(fields: [seasonKey], references: [key], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([seasonKey, userId])
+  @@index([userId])
+}
+
+model Tournament {
+  id         String            @id @default(uuid()) @db.Uuid
+  name       String            @db.VarChar(60)
+  size       Int
+  status     TournamentStatus  @default(OPEN)
+  startsAt   DateTime
+  createdAt  DateTime          @default(now())
+  finishedAt DateTime?
+  entries    TournamentEntry[]
+  matches    TournamentMatch[]
+
+  @@index([status, startsAt])
+}
+
+model TournamentEntry {
+  tournamentId String     @db.Uuid
+  userId       String     @db.Uuid
+  seed         Int?
+  place        Int? // 1 là vô địch, 2 là á quân, 3 là vào bán kết…
+  createdAt    DateTime   @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([tournamentId, userId])
+  @@index([userId])
+}
+
+// Nhánh đấu. Người thắng ở (round, slot) đi tiếp vào (round + 1, slot / 2).
+model TournamentMatch {
+  tournamentId String     @db.Uuid
+  round        Int
+  slot         Int
+  playerAId    String?    @db.Uuid
+  playerBId    String?    @db.Uuid
+  winnerId     String?    @db.Uuid
+  matchId      String?    @db.Uuid
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@id([tournamentId, round, slot])
+}
+
+model QuestionReport {
+  id         Int          @id @default(autoincrement())
+  questionId Int
+  userId     String       @db.Uuid
+  reason     ReportReason
+  note       String       @default("") @db.VarChar(300)
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  closedAt   DateTime?
+  question   Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, userId])
+  @@index([status, createdAt])
+}
+
+model ErrorLog {
+  id        Int      @id @default(autoincrement())
+  source    String   @db.VarChar(120)
+  message   String   @db.VarChar(500)
+  stack     String   @default("") @db.VarChar(2000)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  adminId   String?  @db.Uuid
+  action    String   @db.VarChar(200)
+  createdAt DateTime @default(now())
+  admin     User?    @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
 }

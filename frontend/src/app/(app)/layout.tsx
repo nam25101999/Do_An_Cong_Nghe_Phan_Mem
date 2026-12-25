@@ -1,6 +1,6 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Award, CalendarDays, Flame, Home, LogOut, Play, Settings, ShieldCheck, Swords, Trophy, User } from 'lucide-react';
+import { Award, CalendarDays, Crown, Flame, Home, LogOut, Play, Settings, ShieldCheck, Swords, Trophy, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -14,7 +14,7 @@ import { ArenaProvider, useArena } from '@/lib/arena';
 import { useMe, useSetMe } from '@/lib/use-me';
 import { cn } from '@/lib/utils';
 
-const NAV = [['/dashboard', 'Tổng quan', Home], ['/play', 'Chơi', Play], ['/arena', 'Đấu 1v1', Swords], ['/daily', 'Hôm nay', CalendarDays], ['/leaderboard', 'Xếp hạng', Trophy], ['/achievements', 'Thành tựu', Award]] as const;
+const NAV = [['/dashboard', 'Tổng quan', Home], ['/play', 'Chơi', Play], ['/arena', 'Đấu 1v1', Swords], ['/tournaments', 'Giải đấu', Crown], ['/leaderboard', 'Xếp hạng', Trophy], ['/daily', 'Hôm nay', CalendarDays], ['/achievements', 'Thành tựu', Award]] as const;
 
 const TITLES = [...NAV.map(([href, label]) => [href, label] as const), ['/game', 'Đang chơi'], ['/results', 'Kết quả'], ['/profile', 'Hồ sơ'], ['/settings', 'Cài đặt'], ['/admin', 'Quản trị']] as const;
 
@@ -38,10 +38,10 @@ function Shell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Chính" className="ml-2 hidden gap-1 lg:flex">{NAV.map(([href, label]) => <Link key={href} href={href} aria-current={on(href) ? 'page' : undefined} className={cn('rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground', on(href) && 'bg-raised text-foreground')}>{label}</Link>)}</nav>
       <div className="ml-auto flex items-center gap-3"><span className="flex items-center gap-1 font-display font-bold" title="Số ngày chơi liên tiếp"><Flame aria-hidden className={cn('size-5', me.streak ? 'text-warn' : 'text-muted-foreground')} />{me.streak}<span className="sr-only"> ngày chơi liên tiếp</span></span>
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className="h-12 gap-2.5 px-1.5" aria-label="Tài khoản của bạn"><Avatar name={me.avatar} className="size-9" /><span className="hidden w-24 text-left sm:block"><span className="block truncate text-sm">{me.displayName}</span><span className="mb-1 block text-xs font-normal text-muted-foreground">Cấp {me.level}</span><Bar label="Tiến độ lên cấp" value={me.xp - me.levelXp} max={me.nextLevelXp - me.levelXp} className="bg-violet-soft" /></span></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem asChild><Link href={`/profile/${me.username}`}><User />Hồ sơ</Link></DropdownMenuItem><DropdownMenuItem asChild><Link href="/settings"><Settings />Cài đặt</Link></DropdownMenuItem>{me.role === 'ADMIN' && <DropdownMenuItem asChild><Link href="/admin"><ShieldCheck />Quản trị</Link></DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem onSelect={logout}><LogOut />Đăng xuất</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div></div></header>}
+          <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem asChild><Link href={`/profile/${me.username}`}><User />Hồ sơ</Link></DropdownMenuItem><DropdownMenuItem asChild className="lg:hidden"><Link href="/daily"><CalendarDays />Thử thách hôm nay</Link></DropdownMenuItem><DropdownMenuItem asChild className="lg:hidden"><Link href="/achievements"><Award />Thành tựu</Link></DropdownMenuItem><DropdownMenuItem asChild><Link href="/settings"><Settings />Cài đặt</Link></DropdownMenuItem>{me.role === 'ADMIN' && <DropdownMenuItem asChild><Link href="/admin"><ShieldCheck />Quản trị</Link></DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem onSelect={logout}><LogOut />Đăng xuất</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div></div></header>}
     <ArenaNotice />
     <main id="main" className={cn('mx-auto w-full px-4', focus ? 'max-w-3xl py-4 sm:py-8' : 'max-w-6xl py-8 pb-28 lg:pb-12')}>{children}</main>
-    {!focus && <nav aria-label="Chính" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">{NAV.map(([href, label, I]) => <Link key={href} href={href} aria-current={on(href) ? 'page' : undefined} className={cn('grid justify-items-center gap-1 px-0.5 py-2.5 text-[11px] text-muted-foreground', on(href) && 'font-semibold text-violet-soft')}><I aria-hidden className="size-5" />{label}</Link>)}</nav>}
+    {!focus && <nav aria-label="Chính" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">{NAV.slice(0, 5).map(([href, label, I]) => <Link key={href} href={href} aria-current={on(href) ? 'page' : undefined} className={cn('grid justify-items-center gap-1 px-0.5 py-2.5 text-[11px] text-muted-foreground', on(href) && 'font-semibold text-violet-soft')}><I aria-hidden className="size-5" />{label}</Link>)}</nav>}
   </>;
 }
 export default function AppLayout({ children }: { children: React.ReactNode }) {

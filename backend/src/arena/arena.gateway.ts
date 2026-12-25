@@ -23,7 +23,9 @@ export class ArenaGateway implements OnGatewayInit, OnGatewayConnection {
         next();
       }, () => next(new Error('Máy chủ gặp lỗi')));
     });
+    this.auth.onRevoked = userId => { server.in(userId).disconnectSockets(true); };
     this.arena.send = (userId, event, payload) => { server.to(userId).emit(event, payload); };
+    this.arena.onlineCount = () => new Set([...server.of('/').sockets.values()].map(s => s.data.userId as string)).size;
     this.arena.isOnline = userId => (server.of('/').adapter.rooms.get(userId)?.size ?? 0) > 0;
   }
   handleConnection(socket: Socket) {

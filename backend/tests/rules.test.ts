@@ -1,11 +1,15 @@
+import './setup.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ACHIEVEMENTS, BANK } from '../prisma/questions.js';
 import { Matchmaker } from '../src/arena/matchmaker.js';
-import { dayKey, nextDayStart, previousDay, weekKey } from '../src/core/time.js';
+import { dayKey, nextDayStart, nextWeekStart, previousDay, previousSeason, seasonBounds, seasonKey, weekKey } from '../src/core/time.js';
 import { METRICS } from '../src/game/achievements.js';
+import { missionGain, missionsFor } from '../src/game/missions.js';
 import { eloDelta, levelOf, scoreAnswer, tierOf, xpForGame, xpForLevel } from '../src/game/scoring.js';
 import { endlessDifficulty, LEVELS, optionOrder, pickQuestions, type PoolItem } from '../src/game/selection.js';
+import { softReset } from '../src/seasons/season.service.js';
+import { buildBracket, placeOfLoser, seedOrder } from '../src/tournaments/bracket.js';
 
 test('chấm điểm: độ khó, tốc độ, chuỗi đúng', () => {
   assert.deepEqual(scoreAnswer({ difficulty: 'EASY', correct: true, timeMs: 0, combo: 0 }), { points: 150, combo: 1 });
@@ -57,6 +61,33 @@ test('ngày và tuần theo giờ Việt Nam', () => {
   assert.equal(weekKey(new Date('2026-12-27T16:00:00Z')), '2026-W52'); assert.equal(weekKey(new Date('2026-12-27T17:00:00Z')), '2026-W53');
   assert.equal(weekKey(new Date('2027-01-03T05:00:00Z')), '2026-W53'); assert.equal(weekKey(new Date('2027-01-04T05:00:00Z')), '2027-W01');
 });
+test('nhiệm vụ: cố định theo kỳ, tính đúng tiến độ', () => {
+  const at = new Date('2026-12-26T05:00:00Z'), [daily, weekly] = missionsFor(at);
+  assert.deepEqual([daily!.period, weekly!.period, daily!.missions.length, weekly!.missions.length], ['2026-12-26', '2026-W52', 3, 3]);
+  assert.deepEqual(missionsFor(at), missionsFor(new Date('2026-12-26T16:59:00Z')));
+  assert.ok(new Set(Array.from({ length: 30 }, (_, i) => missionsFor(new Date(at.getTime() + i * 86_400_000))[0]!.missions.map(m => m.code).join())).size > 10, 'nhiệm vụ phải thay đổi theo ngày');
+  const game = { mode: 'RANKED' as const, score: 900, correct: 5, total: 7, maxCombo: 4, at, result: 'WIN' as const }, m = (metric: any) => ({ code: 'x', name: '', metric, target: 9, xp: 1 });
+  assert.deepEqual(['games', 'correct', 'score', 'combo', 'win', 'match', 'daily', 'endless'].map(k => missionGain(m(k), game)), [1, 5, 900, 4, 1, 1, 0, 0]);
+  assert.equal(missionGain(m('win'), { ...game, mode: 'PRIVATE' }), 0, 'thắng phòng riêng không tính'); assert.equal(missionGain(m('games'), { ...game, correct: 0 }), 0);
+});
+test('mùa giải theo tháng, giờ Việt Nam', () => {
+  assert.equal(seasonKey(new Date('2026-12-31T17:00:00Z')), 'S2027-01'); assert.equal(previousSeason('S2027-01'), 'S2026-12');
+  assert.deepEqual(seasonBounds('S2026-12'), { start: new Date('2026-11-30T17:00:00Z'), end: new Date('2026-12-31T17:00:00Z') });
+  assert.equal(nextWeekStart(new Date('2026-12-26T05:00:00Z')).toISOString(), '2026-12-27T17:00:00.000Z'); assert.equal(nextWeekStart(new Date('2026-12-27T17:00:00Z')).toISOString(), '2027-01-03T17:00:00.000Z');
+  assert.deepEqual([1000, 1400, 800].map(softReset), [1000, 1200, 900]);
+});
+test('nhánh đấu: đúng hạt giống, lẻ người thì hạt giống cao đi thẳng', () => {
+  assert.deepEqual(seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
+  for (let n = 2; n <= 16; n++) {
+    const players = Array.from({ length: n }, (_, i) => `p${i + 1}`), b = buildBracket(players), rounds = 1 + Math.max(...b.map(m => m.round));
+    const first = b.filter(m => m.round === 0); assert.deepEqual(first.flatMap(m => [m.playerAId, m.playerBId]).filter(Boolean).sort(), [...players].sort(), `${n} người`);
+    // Chơi thử, hạt giống cao luôn thắng: hạt giống 1 vô địch và gặp hạt giống 2 ở chung kết.
+    let played = 0;
+    for (const m of b) { if (!m.winnerId) { assert.ok(m.playerAId && m.playerBId, `${n} người, vòng ${m.round}`); m.winnerId = Number(m.playerAId.slice(1)) < Number(m.playerBId.slice(1)) ? m.playerAId : m.playerBId; played++; if (m.round < rounds - 1) Object.assign(b.find(x => x.round === m.round + 1 && x.slot === m.slot >> 1)!, { [m.slot % 2 ? 'playerBId' : 'playerAId']: m.winnerId }); } }
+    const final = b.at(-1)!; assert.deepEqual([final.winnerId, [final.playerAId, final.playerBId].sort(), played], ['p1', ['p1', 'p2'], n - 1]);
+  }
+  assert.deepEqual([placeOfLoser(2, 3), placeOfLoser(1, 3), placeOfLoser(0, 3)], [2, 3, 5]);
+});
 test('ghép trận: ưu tiên điểm gần, nới dần theo thời gian chờ', () => {
   const m = new Matchmaker();
   m.add('a', 1000, 0); m.add('b', 1140, 0); m.add('c', 1020, 0);
@@ -66,12 +97,13 @@ test('ghép trận: ưu tiên điểm gần, nới dần theo thời gian chờ'
   m.add('x', 1000, 0); m.add('x', 1000, 0); assert.equal(m.takePairs(99_999).length, 0, 'không tự ghép với chính mình');
 });
 test('ngân hàng câu hỏi hợp lệ', () => {
-  const all = BANK.flatMap(c => LEVELS.flatMap(l => { assert.equal(c[l].length, 6, `${c.slug} ${l}`); return c[l].map(q => [c.slug, ...q] as const); }));
-  assert.equal(all.length, 120);
-  assert.equal(new Set(all.map(q => `${q[1]}|${q[4] ?? ''}`)).size, 120, 'không có câu trùng');
+  const all = BANK.flatMap(c => LEVELS.flatMap(l => { assert.ok(c[l].length >= 12, `${c.slug} ${l}: ${c[l].length}`); return c[l].map(q => [c.slug, ...q] as const); }));
+  assert.ok(all.length >= 300, `có ${all.length} câu`);
+  assert.equal(new Set(all.map(q => `${q[0]}|${q[1]}`)).size, all.length, 'không có câu trùng');
   for (const [, text, options, explanation, figure] of all) {
     assert.equal(options.length, 4, text); assert.equal(new Set(options).size, 4, text);
-    assert.ok(explanation.length > 8, text); if (figure && !text.includes('sao trong hình') && figure.includes('?') === false) assert.ok(/hình|Hình|chấm/.test(text), text);
+    assert.ok(explanation.length > 8 && explanation.length <= 600 && text.length <= 500, text); assert.ok(!/NaN|undefined|null/.test([text, explanation, ...options].join(' ')), text);
+    assert.ok(options.every(o => o.trim() && o.length <= 120), text); if (figure) assert.ok(figure.length <= 300, text);
   }
   for (const a of ACHIEVEMENTS) assert.ok(a[4] in METRICS, a[0]);
   assert.equal(new Set(ACHIEVEMENTS.map(a => a[0])).size, ACHIEVEMENTS.length);

@@ -29,7 +29,7 @@ export class MatchRoom {
   private timer?: NodeJS.Timeout;
 
   constructor(readonly id: string, readonly type: MatchType, readonly code: string | null, private readonly hooks: RoomHooks, private readonly t: Timings = TIMINGS) {
-    if (type === 'PRIVATE') this.after(t.waitingMs, () => this.cancel('Phòng đã đóng vì chờ quá lâu'));
+    if (type === 'PRIVATE' && code) this.after(t.waitingMs, () => this.cancel('Phòng đã đóng vì chờ quá lâu'));
   }
   private after(ms: number, run: () => void) {
     clearTimeout(this.timer);
@@ -92,7 +92,10 @@ export class MatchRoom {
     p.online = false; p.leaveAt = Date.now() + this.t.reconnectMs;
     p.leaveTimer = setTimeout(() => {
       if (this.phase === 'waiting') return this.cancel('Chủ phòng đã rời đi');
-      if (this.rival(userId)?.online) void this.finish(userId); else this.cancel('Cả hai người chơi đều mất kết nối');
+      if (this.rival(userId)?.online) void this.finish(userId);
+      // Giải đấu cần người đi tiếp: cả hai vắng mặt thì hạt giống cao hơn (vào phòng trước) đi tiếp.
+      else if (this.type === 'TOURNAMENT') void this.finish([...this.players.keys()][1]!);
+      else this.cancel('Cả hai người chơi đều mất kết nối');
     }, this.t.reconnectMs);
     this.hooks.changed(this);
   }
@@ -113,8 +116,9 @@ export class MatchRoom {
     this.stopTimers(); this.phase = 'saving';
     this.hooks.changed(this);
     const [a, b] = [...this.players.values()] as [RoomPlayer, RoomPlayer], results = new Map<string, MatchResult>();
-    // Hòa chỉ khi bằng cả điểm.
-    const winner = forfeitedBy ? this.rival(forfeitedBy)! : a.score === b.score ? null : a.score > b.score ? a : b;
+    const time = (p: RoomPlayer) => p.answers.reduce((s, x) => s + x.timeMs, 0);
+    // Bằng điểm là hòa. Riêng giải đấu phải có người thắng: ai trả lời nhanh hơn, rồi đến hạt giống cao hơn.
+    const winner = forfeitedBy ? this.rival(forfeitedBy)! : a.score !== b.score ? (a.score > b.score ? a : b) : this.type !== 'TOURNAMENT' ? null : time(b) < time(a) ? b : a;
     for (const p of [a, b]) results.set(p.card.userId, !winner ? 'DRAW' : p === winner ? 'WIN' : 'LOSE');
     try { await this.hooks.finish(this, { results, forfeitedBy }); this.phase = 'ended'; }
     catch { this.phase = 'cancelled'; this.note = 'Máy chủ không lưu được kết quả nên trận này không được tính'; }

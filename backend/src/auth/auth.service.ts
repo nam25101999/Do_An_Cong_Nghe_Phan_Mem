@@ -2,9 +2,11 @@ import { ConflictException, ForbiddenException, Injectable, UnauthorizedExceptio
 import { createHash, randomBytes } from 'node:crypto';
 import { Db } from '../core/db.service.js';
 import type { User } from '../generated/prisma/client.js';
+import { Attempts } from './attempts.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const COOKIE = 'ba_session', SESSION_MS = 30 * 86_400_000;
+const TRIES = 10, TRY_WINDOW = 10 * 60_000, REGISTER_PER_MINUTE = 60;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 export function readCookie(header: string | undefined): string | undefined {
   return header?.split(';').map(s => s.trim()).find(s => s.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
@@ -14,9 +16,12 @@ export function readCookie(header: string | undefined): string | undefined {
 export class AuthService {
   // Email không tồn tại vẫn phải tốn thời gian băm như thật, để không dò được email nào đã đăng ký.
   private readonly decoy = hashPassword(randomBytes(16).toString('hex'));
-  constructor(private readonly db: Db) {}
+  // Đấu trường gắn hàm vào đây để ngắt các kết nối thời gian thực đang mở bằng phiên cũ.
+  onRevoked: (userId: string) => void = () => {};
+  constructor(private readonly db: Db, private readonly attempts: Attempts) {}
 
   async register(input: { email: string; username: string; displayName: string; password: string }) {
+    this.attempts.take('register', REGISTER_PER_MINUTE, 60_000);
     const taken = await this.db.user.findFirst({ where: { OR: [{ email: input.email }, { username: input.username }] } });
     if (taken) throw new ConflictException(taken.email === input.email ? 'Email này đã được đăng ký' : 'Tên đăng nhập này đã có người dùng');
     const { password, ...data } = input;
@@ -28,9 +33,12 @@ export class AuthService {
     }
   }
   async login(email: string, password: string) {
+    const key = `login:${email}`;
+    this.attempts.take(key, TRIES, TRY_WINDOW);
     const user = await this.db.user.findUnique({ where: { email } });
     const ok = await verifyPassword(password, user?.passwordHash ?? await this.decoy);
     if (!user || !ok) throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+    this.attempts.clear(key);
     if (user.banned) throw new ForbiddenException('Tài khoản này đang bị khóa');
     return user;
   }
@@ -49,10 +57,14 @@ export class AuthService {
     return session && session.expiresAt > new Date() && !session.user.banned ? session.user : null;
   }
   async changePassword(user: User, current: string, next: string) {
+    const key = `password:${user.id}`;
+    this.attempts.take(key, TRIES, TRY_WINDOW);
     if (!await verifyPassword(current, user.passwordHash)) throw new ForbiddenException('Mật khẩu hiện tại không đúng');
+    this.attempts.clear(key);
     await this.db.$transaction([
       this.db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } }),
       this.db.loginSession.deleteMany({ where: { userId: user.id } }),
     ]);
+    this.onRevoked(user.id);
   }
 }

@@ -15,6 +15,6 @@ export const toShown = (seed: string, q: Question, original: number | null) => (
 export const revealView = (seed: string, q: Question) => ({ correctChoice: toShown(seed, q, q.answerIndex)!, explanation: q.explanation });
 
 export const reviewView = (q: FullQuestion, a: { choice: number | null; correct: boolean; points: number; timeMs: number }) => ({
-  text: q.text, figure: q.figure, options: q.options, answerIndex: q.answerIndex, explanation: q.explanation, difficulty: q.difficulty, category: q.category.name,
+  id: q.id, text: q.text, figure: q.figure, options: q.options, answerIndex: q.answerIndex, explanation: q.explanation, difficulty: q.difficulty, category: q.category.name,
   choice: a.choice, correct: a.correct, points: a.points, timeMs: a.timeMs,
 });

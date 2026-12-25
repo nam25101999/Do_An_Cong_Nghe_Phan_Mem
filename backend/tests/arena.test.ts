@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { io, type Socket } from 'socket.io-client';
 import { ArenaService } from '../src/arena/arena.service.js';
+import { TournamentService } from '../src/tournaments/tournament.service.js';
 
 let t: Awaited<ReturnType<typeof startApp>>;
 const sockets: Socket[] = [];
@@ -101,4 +102,39 @@ test('bỏ cuộc thì thua, cả hai rời đi thì trận bị hủy', async (
   await new Promise(done => setTimeout(done, 700));
   assert.equal((await t.db.match.findUniqueOrThrow({ where: { id: m2.id } })).status, 'CANCELLED');
   assert.equal(await t.db.match.count({ where: { status: 'ACTIVE' } }), 0);
+});
+test('giải đấu: đăng ký có giới hạn, đấu loại đến khi có vô địch, người vắng bị loại', async () => {
+  const players = [] as Gamer[]; for (const n of ['giai_1', 'giai_2', 'giai_3', 'giai_4']) players.push(await gamer(n));
+  const admin = await t.player('giai_admin'), late = await t.player('giai_tre'); await t.db.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
+  const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+  assert.equal((await late.post('/tournaments', { name: 'Tự tạo', size: 4, startsAt })).status, 403); assert.equal((await admin.post('/tournaments', { name: 'Cúp thử', size: 5, startsAt })).status, 400);
+  const cup = (await admin.post('/tournaments', { name: 'Cúp thử', size: 4, startsAt })).body;
+  await players[0]!.api.post(`/tournaments/${cup.id}/join`); assert.equal((await players[0]!.api.post(`/tournaments/${cup.id}/leave`)).body.joined, false);
+  const joins = await Promise.all([...players.map(p => p.api), late].map(p => p.post(`/tournaments/${cup.id}/join`)));
+  assert.deepEqual(joins.map(r => r.status).sort(), [200, 200, 200, 200, 409], 'năm người bấm cùng lúc chỉ nhận bốn');
+  const inside = (await t.db.tournamentEntry.findMany({ where: { tournamentId: cup.id } })).map(e => e.userId);
+  // Người vào được: ba người chơi đúng hết hoặc sai hết, một người tắt máy.
+  const present = players.filter(p => inside.includes(p.id)), star = present[0]!, absent = present.at(-1)!;
+  await t.db.user.update({ where: { id: star.id }, data: { rating: 1500 } }); await t.db.user.update({ where: { id: absent.id }, data: { rating: 1400 } });
+  absent.socket.disconnect();
+  await t.db.tournament.update({ where: { id: cup.id }, data: { startsAt: new Date() } });
+  const cups = t.app.get(TournamentService), done = async () => (await t.db.tournament.findUniqueOrThrow({ where: { id: cup.id } })).status === 'FINISHED';
+  const seen = new Set<string>();
+  const drive = async (g: Gamer) => { while (!await done()) { const m = g.state?.match; if (m?.phase === 'question' && m.myChoice === null && !seen.has(`${g.id}${m.id}${m.index}`)) { seen.add(`${g.id}${m.id}${m.index}`); await g.emit('match:answer', { index: m.index, choice: await t.pick(m.question, g === star) }); } await new Promise(r => setTimeout(r, 15)); } };
+  const loop = (async () => { while (!await done()) { await cups.tick(); await new Promise(r => setTimeout(r, 100)); } })();
+  await Promise.all([loop, ...present.filter(p => p !== absent).map(drive)]);
+  const d = (await star.api.get(`/tournaments/${cup.id}`)).body;
+  assert.equal(d.status, 'FINISHED'); assert.equal(d.matches.length, 3); assert.ok(d.matches.every((m: any) => m.winner));
+  assert.equal(d.players.find((p: any) => p.place === 1).username, star.state && (await t.db.user.findUniqueOrThrow({ where: { id: star.id } })).username);
+  assert.deepEqual(d.players.map((p: any) => p.place).sort(), [1, 2, 3, 3]);
+  const u = await t.db.user.findUniqueOrThrow({ where: { id: star.id } }); assert.ok(u.xp >= 500); assert.equal(u.rating, 1500, 'giải đấu không đổi điểm hạng');
+});
+test('đổi mật khẩu thì các kết nối mở bằng phiên cũ bị ngắt', async () => {
+  const g = await gamer('doi_mat_khau'), old = g.api.cookie, stranger = await gamer('khong_lien_quan'), other = open(old);
+  await new Promise<void>(ok => other.once('connect', ok));
+  const cut = Promise.all([g.socket, other].map(s => new Promise<string>(ok => s.once('disconnect', ok))));
+  assert.equal((await g.api.post('/auth/password', { current: 'mat-khau-test', next: 'mat-khau-moi' })).status, 200);
+  await cut; assert.equal(stranger.socket.connected, true);
+  const again = (cookie: string) => new Promise<string>(ok => { const s = open(cookie); s.once('connect', () => ok('được')); s.once('connect_error', () => ok('bị chặn')); });
+  assert.deepEqual([await again(old), await again(g.api.cookie)], ['bị chặn', 'được']);
 });

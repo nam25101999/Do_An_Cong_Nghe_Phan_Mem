@@ -37,6 +37,7 @@
 @utility notch { clip-path: polygon(var(--n, 12px) 0, 100% 0, 100% calc(100% - var(--n, 12px)), calc(100% - var(--n, 12px)) 100%, 0 100%, 0 var(--n, 12px)); }
 @utility panel { background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
 
+@keyframes fall { 0% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(105vh) rotate(var(--turn)); opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: scale(.85); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }

@@ -7,8 +7,8 @@ import { Db } from '../src/core/db.service.js';
 export async function startApp() {
   const app = await createApp();
   const db = app.get(Db);
-  await db.$executeRaw`TRUNCATE "User", "LoginSession", "Category", "Question", "DailyChallenge", "GameSession", "GameAnswer", "Match", "MatchParticipant", "Ranking", "Achievement", "UserAchievement" RESTART IDENTITY CASCADE`;
-  await seedContent(db);
+  await db.$executeRaw`TRUNCATE "User", "LoginSession", "Category", "Question", "DailyChallenge", "GameSession", "GameAnswer", "Match", "MatchParticipant", "Ranking", "Achievement", "UserAchievement", "MissionProgress", "Season", "SeasonResult", "Tournament", "TournamentEntry", "TournamentMatch", "QuestionReport", "ErrorLog", "AuditLog" RESTART IDENTITY CASCADE`;
+  const questionCount = await seedContent(db);
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
@@ -33,5 +33,5 @@ export async function startApp() {
     const row = await db.question.findFirstOrThrow({ where: { text: q.text } }), i = q.options.indexOf(row.options[row.answerIndex]!);
     return right ? i : (i + 1) % q.options.length;
   };
-  return { app, db, base, player, pick, anonymous: () => new Client() };
+  return { app, db, base, questionCount, player, pick, anonymous: () => new Client() };
 }

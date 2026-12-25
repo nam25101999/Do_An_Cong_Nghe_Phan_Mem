@@ -5,5 +5,5 @@ import { ArenaController } from './arena.controller.js';
 import { ArenaGateway } from './arena.gateway.js';
 import { ArenaService } from './arena.service.js';
 
-@Module({ imports: [AuthModule, GameModule], controllers: [ArenaController], providers: [ArenaService, ArenaGateway], exports: [ArenaGateway] })
+@Module({ imports: [AuthModule, GameModule], controllers: [ArenaController], providers: [ArenaService, ArenaGateway], exports: [ArenaGateway, ArenaService] })
 export class ArenaModule {}
