@@ -17,7 +17,10 @@ Cập nhật: 26/12/2026.
 | Giải đấu loại trực tiếp 4, 8, 16 người | Xong |
 | Bảng xếp hạng tuần, mùa, toàn cầu, điểm hạng | Xong |
 | Quản trị: thống kê, câu hỏi, báo lỗi, chủ đề, người chơi, giải đấu, hệ thống | Xong |
-| Ngân hàng câu hỏi | 1.020 câu, gồm câu viết tay và câu sinh theo công thức |
+| Bạn bè, hoạt động, mời đấu | Xong |
+| Khung avatar mở bằng thành tích | Xong |
+| Dấu hiệu gian lận cho quản trị viên xem lại | Xong, không tự khóa ai |
+| Ngân hàng câu hỏi | 1.203 câu, sáu chủ đề, gồm câu viết tay và câu sinh theo công thức |
 
 ## Chưa có
 
@@ -29,7 +32,7 @@ Cập nhật: 26/12/2026.
 
 | Bộ test | Số test | Chạy bằng |
 | --- | --- | --- |
-| Máy chủ | 45 | `npm test` |
-| Giao diện trên Chrome | 25 | `npm run e2e` |
+| Máy chủ | 55 | `npm test` |
+| Giao diện trên Chrome | 29 | `npm run e2e` |
 
 GitHub Actions chạy cả hai bộ ở mỗi lần đẩy lên `main`.

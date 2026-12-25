@@ -28,7 +28,7 @@ export default function Landing() {
     <main className="mx-auto max-w-7xl px-4 pb-20">
       <section className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.05fr] lg:py-16">
         <div><h1 className="text-5xl leading-[1.05] font-bold sm:text-6xl lg:text-7xl">Đấu trí,<br /><span className="text-violet-soft">không đấu may.</span></h1>
-          <p className="mt-5 max-w-md text-lg text-muted-foreground">Giải đố IQ, logic, toán, thị giác và kiến thức. Chơi một mình để luyện, hoặc đấu 1v1 với người khác theo thời gian thực.</p>
+          <p className="mt-5 max-w-md text-lg text-muted-foreground">Giải đố IQ, logic, toán, thị giác, trí nhớ và kiến thức. Chơi một mình để luyện, hoặc đấu 1v1 với người khác theo thời gian thực.</p>
           <div className="mt-7 flex flex-wrap gap-3"><Button asChild size="lg" className="h-12 px-6 text-base"><Link href={me ? '/play' : '/register'}>Chơi ngay<ArrowRight /></Link></Button></div>
           {sample.data && <p className="mt-6 text-sm text-muted-foreground">Miễn phí. Hiện có {num(sample.data.stats.questions)} câu hỏi, câu nào cũng có giải thích.</p>}</div>
         <div className="relative"><div aria-hidden className="notch absolute -inset-px bg-gradient-to-br from-primary via-border to-electric [--n:22px]" />

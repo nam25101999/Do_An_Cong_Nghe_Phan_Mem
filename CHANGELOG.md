@@ -1,5 +1,16 @@
 # Nhật ký thay đổi
 
+## 0.4.0, 26/12/2026
+
+- Tổng quan mới: khung avatar theo hạng, thanh XP chạy từ mốc cũ, thống kê bảy ngày so với tuần trước, tủ thành tựu, hoạt động bạn bè, bảng dẫn đầu tự cập nhật mỗi 15 giây.
+- Thêm bạn bè: mời, chấp nhận, xem trạng thái trực tuyến, mời đấu.
+- Thêm trang Sinh tồn. Mỗi chế độ có luật chơi, độ khó và phần thưởng riêng.
+- Thêm chủ đề Trí nhớ và các dạng giải mã, loại trừ, ma trận. Ngân hàng từ 1.020 lên 1.203 câu.
+- Thêm sáu khung avatar, năm khung mở bằng thành tích, và sáu ảnh đại diện.
+- Thêm chuyển động bằng Motion, hạt sáng nền, hiệu ứng huy hiệu và mở thành tựu. Tắt khi người dùng chọn giảm chuyển động.
+- Trang quản trị có mục cần xem lại về gian lận và ô số giây ghi nhớ.
+- Migration mới: `friends_frames_memory`, chỉ thêm một bảng và hai cột.
+
 ## 0.3.0, 26/12/2026
 
 - Thiết kế lại toàn bộ giao diện: tổng quan tám phần, màn chơi, trận 1v1, kết quả, xếp hạng và các trang còn lại.

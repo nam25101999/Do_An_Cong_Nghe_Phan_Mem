@@ -1,7 +1,7 @@
 import { adminTest as test, audit, expect } from './helpers';
 
 const PUBLIC = ['/', '/login', '/register', '/khong-co-trang-nay'];
-const PRIVATE = ['/dashboard', '/play', '/arena', '/daily', '/leaderboard', '/leaderboard?tab=rating', '/tournaments', '/achievements', '/profile/minhanh', '/settings', '/admin'];
+const PRIVATE = ['/dashboard', '/play', '/arena', '/daily', '/endless', '/friends', '/leaderboard', '/leaderboard?tab=rating', '/tournaments', '/achievements', '/profile/minhanh', '/settings', '/admin'];
 const SIZES = [[320, 640], [375, 812], [820, 1180], [1440, 900]] as const;
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });

@@ -12,6 +12,7 @@
 - [x] Thiết kế lại toàn bộ giao diện
 - [x] Test giao diện tự động và GitHub Actions
 - [x] Đo tải nhiều người cùng lúc
+- [x] Tổng quan 2.0, bạn bè, khung avatar, câu trí nhớ, trang riêng cho từng chế độ
 
 ## Tiếp theo
 

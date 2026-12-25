@@ -9,6 +9,8 @@ export async function startApp() {
   const db = app.get(Db);
   await db.$executeRaw`TRUNCATE "User", "LoginSession", "Category", "Question", "DailyChallenge", "GameSession", "GameAnswer", "Match", "MatchParticipant", "Ranking", "Achievement", "UserAchievement", "MissionProgress", "Season", "SeasonResult", "Tournament", "TournamentEntry", "TournamentMatch", "QuestionReport", "ErrorLog", "AuditLog" RESTART IDENTITY CASCADE`;
   const questionCount = await seedContent(db);
+  // Test trả lời ngay lập tức nên bỏ thời gian ghi nhớ; phần trí nhớ có test riêng tự đặt lại.
+  await db.question.updateMany({ data: { memorizeMs: null } });
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 

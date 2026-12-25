@@ -9,10 +9,10 @@ export async function seedContent(db: Db) {
   let n = 0;
   for (const { slug, name, description, icon, ...levels } of BANK) {
     const category = await db.category.upsert({ where: { slug }, update: {}, create: { slug, name, description, icon } });
-    const data = LEVELS.flatMap(difficulty => levels[difficulty].map(([text, [right, ...wrong], explanation, figure]) => {
+    const data = LEVELS.flatMap(difficulty => levels[difficulty].map(([text, [right, ...wrong], explanation, figure, memorizeMs]) => {
       const answerIndex = n++ % 4, options: string[] = [...wrong];
       options.splice(answerIndex, 0, right);
-      return { categoryId: category.id, difficulty, text, options, answerIndex, explanation, figure: figure ?? null };
+      return { categoryId: category.id, difficulty, text, options, answerIndex, explanation, figure: figure ?? null, memorizeMs: memorizeMs ?? null };
     }));
     await db.question.createMany({ data, skipDuplicates: true });
   }

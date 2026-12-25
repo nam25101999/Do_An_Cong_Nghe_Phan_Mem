@@ -1,14 +1,22 @@
 'use client';
 import { Check, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DifficultyTag, Figure } from './bits';
 import { cn } from '@/lib/utils';
 import type { Question, Reveal } from '@/lib/types';
 
 interface Props { question: Question; choice: number | null; reveal: Reveal | null; rivalChoice?: number | null; rivalName?: string; disabled?: boolean; onChoose: (i: number) => void }
+// Thời gian ghi nhớ còn lại của câu trí nhớ, đếm từ số máy chủ báo lúc mới nhận câu.
+function useMemorize(ms: number) {
+  const [end] = useState(() => performance.now() + ms), [left, setLeft] = useState(ms);
+  useEffect(() => { if (left <= 0) return; const t = setInterval(() => setLeft(Math.max(0, end - performance.now())), 100); return () => clearInterval(t); }, [end, left]);
+  return left;
+}
 // Bảng câu hỏi dùng chung cho chơi đơn và đấu 1v1. Phím 1–6 hoặc A–F để chọn.
+// Nơi dùng phải đặt key theo từng câu: nhiều câu trùng lời đề, mà thời gian ghi nhớ phải tính lại từ đầu ở mỗi câu.
 export function QuestionBoard({ question, choice, reveal, rivalChoice, rivalName, disabled, onChoose }: Props) {
-  const locked = disabled || choice !== null || !!reveal;
+  const [total] = useState(question.memorizeMs), left = useMemorize(total), memorizing = left > 0 && !reveal;
+  const locked = memorizing || disabled || choice !== null || !!reveal;
   useEffect(() => {
     if (locked) return;
     const onKey = (e: KeyboardEvent) => {
@@ -19,11 +27,13 @@ export function QuestionBoard({ question, choice, reveal, rivalChoice, rivalName
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [locked, question, onChoose]);
-  return <div key={question.text + (question.figure ?? '')} className="grid animate-rise gap-4">
+  if (memorizing) return <div className="panel grid animate-rise justify-items-center gap-6 border-electric/50 px-4 py-8 text-center sm:py-12"><div><h1 className="text-2xl font-bold sm:text-3xl">Ghi nhớ hình này</h1><p className="mt-1 text-muted-foreground">Hình biến mất rồi câu hỏi mới hiện ra.</p></div>{question.figure && <Figure value={question.figure} />}
+    <div role="timer" aria-label={`Còn ${Math.ceil(left / 1000)} giây để ghi nhớ`} className="w-full max-w-sm"><div className="h-2.5 overflow-hidden rounded-full bg-background"><div className="h-full origin-left rounded-full bg-electric transition-transform duration-100 ease-linear" style={{ transform: `scaleX(${left / total})` }} /></div><p aria-hidden className="mt-2 font-display text-2xl font-bold tabular-nums">{Math.ceil(left / 1000)}</p></div></div>;
+  return <div className="grid animate-rise gap-4">
     <div className={cn('panel grid gap-5 p-5 transition-colors duration-300 sm:p-7', reveal && choice !== null && (choice === reveal.correctChoice ? 'border-good/60' : 'border-bad/60'))}>
       <div className="flex items-center gap-2 text-sm text-muted-foreground"><DifficultyTag value={question.difficulty} />{question.category}</div>
       <h1 className="text-xl leading-snug font-semibold sm:text-2xl">{question.text}</h1>
-      {question.figure && <Figure value={question.figure} />}</div>
+      {question.figure && (!question.memory || reveal) && <Figure value={question.figure} />}</div>
     <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
       {question.options.map((option, i) => {
         const right = reveal?.correctChoice === i, picked = choice === i, wrong = !!reveal && picked && !right;
@@ -40,7 +50,7 @@ export function QuestionBoard({ question, choice, reveal, rivalChoice, rivalName
 }
 // Đồng hồ: vòng tròn vơi dần kèm số giây; 5 giây cuối đổi màu và đập nhẹ.
 export function TimerRing({ left, limit, paused }: { left: number; limit: number; paused?: boolean }) {
-  const p = paused ? 0 : Math.min(1, left / limit), c = 2 * Math.PI * 25, seconds = Math.ceil(left / 1000), hot = !paused && left < 5000, color = hot ? 'var(--bad)' : left < 10_000 ? 'var(--gold)' : 'var(--electric)';
+  const p = paused ? 0 : Math.min(1, left / limit), c = 2 * Math.PI * 25, seconds = Math.ceil(Math.min(left, limit) / 1000), hot = !paused && left < 5000, color = hot ? 'var(--bad)' : left < 10_000 ? 'var(--gold)' : 'var(--electric)';
   return <div role="timer" aria-label={paused ? 'Đã dừng đồng hồ' : `Còn ${seconds} giây`} className={cn('relative grid size-14 shrink-0 place-items-center sm:size-16', hot && 'animate-urgent')}>
     <svg viewBox="0 0 56 56" aria-hidden className="absolute inset-0 -rotate-90"><circle cx="28" cy="28" r="25" fill="var(--card)" stroke="var(--raised)" strokeWidth="5" />{p > 0 && <circle cx="28" cy="28" r="25" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} />}</svg>
     <span aria-hidden className={cn('relative font-display text-xl font-bold tabular-nums', hot && 'text-bad', paused && 'text-muted-foreground')}>{paused ? '–' : seconds}</span></div>;

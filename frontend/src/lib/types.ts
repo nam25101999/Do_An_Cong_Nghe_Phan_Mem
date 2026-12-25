@@ -2,10 +2,10 @@ import { serverNow } from './clock';
 
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 export type Result = 'WIN' | 'LOSE' | 'DRAW';
-export interface Player { username: string; displayName: string; avatar: string; level: number; rating: number; tier: string }
+export interface Player { username: string; displayName: string; avatar: string; frame: string; level: number; rating: number; tier: string }
 export interface Me extends Player { id: string; email: string; role: 'USER' | 'ADMIN'; xp: number; levelXp: number; nextLevelXp: number; streak: number }
 export interface Category { slug: string; name: string; description: string; icon: string; questions: number }
-export interface Question { text: string; figure: string | null; options: string[]; difficulty: Difficulty; category: string; limitMs: number }
+export interface Question { text: string; figure: string | null; options: string[]; difficulty: Difficulty; category: string; limitMs: number; memory: boolean; memorizeMs: number }
 export interface Reveal { correctChoice: number; explanation: string }
 export interface Game {
   id: string; mode: 'SOLO' | 'DAILY' | 'ENDLESS'; status: 'ACTIVE' | 'FINISHED' | 'ABANDONED'; index: number; total: number | null; score: number; combo: number; lives: number; correctCount: number;
@@ -26,12 +26,16 @@ export interface Daily { day: string; total: number; players: number; nextAt: st
 export interface Achievement { code: string; name: string; description: string; icon: string; threshold: number; xpReward: number; progress: number; unlockedAt: string | null }
 export interface HistoryItem { kind: 'game' | 'match'; id: string; mode: string; score: number; correctCount: number; xpEarned: number; at: string; result: Result | null; rival: string | null }
 export interface Board { entries: (Player & { rank: number; score: number })[]; me: { rank: number; score: number } | null }
+export type Relation = 'none' | 'friends' | 'sent' | 'received';
+export interface Friends { friends: (Player & { online: boolean })[]; incoming: Player[]; outgoing: Player[] }
+export interface Activity { id: string; kind: 'game' | 'match' | 'achievement'; player: Player; mode: string | null; score: number | null; result: Result | null; detail: string | null; at: string }
+export interface Frame { code: string; name: string; hint: string; threshold: number; progress: number; unlocked: boolean }
 export interface Profile extends Player {
-  isMe: boolean; joinedAt: string; xp: number; tierInfo: { name: string; min: number; next: { name: string; at: number } | null }; byCategory: { name: string; total: number; correct: number }[];
+  isMe: boolean; relation: Relation | null; joinedAt: string; xp: number; tierInfo: { name: string; min: number; next: { name: string; at: number } | null }; byCategory: { name: string; total: number; correct: number }[];
   stats: Record<'gamesPlayed' | 'correctAnswers' | 'totalAnswers' | 'bestCombo' | 'bestEndless' | 'perfectGames' | 'dailyCompleted' | 'wins' | 'losses' | 'draws' | 'streak' | 'longestStreak', number>;
   achievements: { code: string; name: string; icon: string; unlockedAt: string }[];
 }
-export interface Notice { id: string; kind: 'mission' | 'achievement' | 'season' | 'tournament'; title: string; text: string; href: string; at: string | null }
+export interface Notice { id: string; kind: 'mission' | 'achievement' | 'season' | 'tournament' | 'friend'; title: string; text: string; href: string; at: string | null }
 export interface DayStat { day: string; xp: number; games: number; answers: number; correct: number }
 export interface Unfinished { id: string; mode: 'SOLO' | 'ENDLESS'; score: number; index: number; total: number | null; lives: number; startedAt: string }
 export const DIFFICULTY: Record<Difficulty, { label: string; className: string }> = {

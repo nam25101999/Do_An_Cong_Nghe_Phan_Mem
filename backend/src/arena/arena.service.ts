@@ -79,6 +79,18 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     room.join(card);
     return { code };
   }
+  // Mời một người bạn đang trực tuyến vào phòng riêng của mình.
+  async invite(userId: string, username: string) {
+    const room = this.byUser.get(userId);
+    if (!room?.code || room.phase !== 'waiting') throw new ArenaError('Bạn cần tạo phòng trước khi mời');
+    const me = await this.card(userId), friend = await this.db.user.findFirst({ where: { username, banned: false, OR: [
+      { friendsA: { some: { userBId: userId, acceptedAt: { not: null } } } }, { friendsB: { some: { userAId: userId, acceptedAt: { not: null } } } }] } });
+    if (!friend) throw new ArenaError('Người này không có trong danh sách bạn bè');
+    if (!this.isOnline(friend.id)) throw new ArenaError(`${friend.displayName} không trực tuyến`);
+    const r = this.byUser.get(friend.id);
+    if (r && r.phase !== 'waiting') throw new ArenaError(`${friend.displayName} đang trong trận khác`);
+    this.send(friend.id, 'arena:invite', { code: room.code, from: me.displayName });
+  }
   async joinRoom(userId: string, code: string) {
     const card = await this.card(userId), room = [...this.rooms.values()].find(r => r.code === code.trim().toUpperCase());
     if (!room || room.over) throw new ArenaError('Không tìm thấy phòng này, bạn kiểm tra lại mã nhé');
@@ -128,7 +140,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     if (!bot || room.phase !== 'question' || bot.asked === index) return;
     const { choice, afterMs } = botMove(bot.level, room.id, room.questions[index]!, room.limitMs);
     bot.asked = index; bot.choice = choice;
-    setTimeout(() => room.answer(bot.userId, index, choice), afterMs).unref();
+    setTimeout(() => room.answer(bot.userId, index, choice), afterMs + (room.questions[index]!.memorizeMs ?? 0)).unref();
   }
   // Mở trận của giải đấu. Trả về null nếu một trong hai người còn đang đấu trận khác.
   async openTournamentRoom(userIds: [string, string]): Promise<string | null> {

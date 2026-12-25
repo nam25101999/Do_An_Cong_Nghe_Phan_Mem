@@ -33,7 +33,7 @@ export async function login(page: Page, email: string, password = PASSWORD) {
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
 }
 // Máy chủ giới hạn 10 lần đăng nhập hoặc đăng ký mỗi phút cho mỗi địa chỉ, nên mỗi người chơi test dùng một địa chỉ riêng.
-const address = () => ({ 'x-forwarded-for': `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 254) + 1).join('.')}` });
+export const address = () => ({ 'x-forwarded-for': `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 254) + 1).join('.')}` });
 export const newPlayer = async (browser: Browser, name: string) => { const page = await (await browser.newContext({ extraHTTPHeaders: address() })).newPage(); await register(page, name); return page; };
 export const options = (page: Page) => page.locator('button[aria-pressed]');
 // Trả lời các câu của trận 1v1 cho tới khi sang trang kết quả.

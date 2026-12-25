@@ -2,8 +2,8 @@ import type { User } from '../generated/prisma/client.js';
 import { levelOf, tierOf, xpForLevel } from '../game/scoring.js';
 
 // Chỉ trả về những gì người khác được phép thấy.
-export function publicPlayer(u: Pick<User, 'username' | 'displayName' | 'avatar' | 'xp' | 'rating'>) {
-  return { username: u.username, displayName: u.displayName, avatar: u.avatar, level: levelOf(u.xp), rating: u.rating, tier: tierOf(u.rating).name };
+export function publicPlayer(u: Pick<User, 'username' | 'displayName' | 'avatar' | 'frame' | 'xp' | 'rating'>) {
+  return { username: u.username, displayName: u.displayName, avatar: u.avatar, frame: u.frame, level: levelOf(u.xp), rating: u.rating, tier: tierOf(u.rating).name };
 }
 export function publicMe(u: User) {
   const level = levelOf(u.xp);

@@ -48,8 +48,8 @@ export default function GamePage() {
       <p className="relative font-display text-2xl font-bold tabular-nums sm:text-3xl"><span className="sr-only">Điểm </span><CountUp value={game.score} />{reveal?.correct && <span key={index} aria-hidden className="absolute right-0 -bottom-4 animate-rise text-sm whitespace-nowrap text-good">+{num(reveal.points)}</span>}</p>
       <TimerRing left={left} limit={question.limitMs} paused={!asking} /></div>
       {game.total && <ProgressDots index={index} total={game.total} last={reveal ? reveal.correct : null} />}</header>
-    <QuestionBoard question={question} choice={reveal ? reveal.choice : picked} reveal={reveal} disabled={isPending} onChoose={answer} />
+    <QuestionBoard key={index} question={question} choice={reveal ? reveal.choice : picked} reveal={reveal} disabled={isPending} onChoose={answer} />
     <div aria-live="polite">{reveal && <div className={cn('flex animate-rise flex-wrap items-center justify-between gap-4 rounded-lg border-2 bg-card p-4 sm:p-5', reveal.correct ? 'border-good/50' : 'border-bad/50')}><div className="min-w-60 flex-1"><p className={cn('flex items-center gap-2 font-display text-xl font-bold', reveal.correct ? 'text-good' : 'text-bad')}>{reveal.correct ? 'Chính xác!' : reveal.choice === null ? 'Hết giờ' : 'Chưa đúng'}</p><p className="mt-1">{reveal.explanation}</p></div><Button size="lg" className="max-sm:w-full" onClick={next} disabled={isPending}>{over ? 'Xem kết quả' : 'Câu tiếp theo'}<ArrowRight /></Button></div>}</div>
-    {!reveal && <p className="text-center text-sm text-muted-foreground max-md:hidden">Bấm phím 1 đến {question.options.length} để chọn nhanh</p>}
+    {!reveal && left <= question.limitMs && <p className="text-center text-sm text-muted-foreground max-md:hidden">Bấm phím 1 đến {question.options.length} để chọn nhanh</p>}
   </div>;
 }

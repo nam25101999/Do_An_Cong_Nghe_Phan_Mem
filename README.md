@@ -1,6 +1,6 @@
 # Brain Arena
 
-Đấu trường trí tuệ trực tuyến bằng tiếng Việt: giải đố IQ, logic, toán, thị giác và kiến thức. Chơi một mình hoặc đấu 1v1 theo thời gian thực.
+Đấu trường trí tuệ trực tuyến bằng tiếng Việt: giải đố IQ, logic, toán, thị giác, trí nhớ và kiến thức. Chơi một mình hoặc đấu 1v1 theo thời gian thực.
 
 ## Có gì
 
@@ -9,6 +9,9 @@
 - **Sinh tồn**: ba mạng, câu hỏi khó dần.
 - **Đấu 1v1**: ghép trận theo điểm hạng, hoặc tạo phòng và mời bạn bằng mã. Xử lý mất kết nối, hết giờ, bỏ cuộc.
 - **Giải đấu** loại trực tiếp 4, 8 hoặc 16 người, trận tự mở khi đến lượt.
+- **Bạn bè**: kết bạn, xem ai đang trực tuyến và vừa chơi gì, mời thẳng vào phòng đấu.
+- **Câu trí nhớ**: hình hiện vài giây rồi biến mất. Máy chủ giữ nhịp, trả lời sớm bị từ chối.
+- **Khung avatar** mở bằng thành tích thật.
 - **Luyện tập với máy** ba trình độ, không đổi điểm hạng.
 - **Đấu lại** ngay sau trận phòng riêng (khi cả hai đồng ý) hoặc trận với máy.
 - XP, cấp độ, bậc hạng Elo, thành tựu, chuỗi ngày, nhiệm vụ ngày và tuần, mùa giải theo tháng.
@@ -19,7 +22,7 @@
 
 | Phần | Dùng |
 | --- | --- |
-| `frontend/` | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
+| `frontend/` | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Motion |
 | `backend/` | NestJS, Prisma, PostgreSQL, Socket.IO, Redis (bộ nhớ đệm, không bắt buộc) |
 | `e2e/` | Playwright và axe: luồng chính, tràn khung và trợ năng ở bốn cỡ màn hình |
 
@@ -54,6 +57,7 @@ Muốn thử đấu 1v1 trên một máy, mở `http://localhost:5173` và `http
 - Đáp án và giải thích chỉ được gửi về sau khi người chơi đã trả lời.
 - Máy chủ tự đo thời gian và chấm điểm; điểm do trình duyệt gửi lên bị bỏ qua.
 - Mỗi câu chỉ tính một lần, kể cả khi gửi nhiều yêu cầu cùng lúc.
+- Trang quản trị nêu người trả lời đúng nhanh bất thường và cặp hay nhường nhau, để người thật xem lại. Hệ thống không tự khóa ai.
 - Trong trận 1v1, lựa chọn của đối thủ chỉ lộ ra khi công bố đáp án.
 
 ## Giới hạn hiện tại

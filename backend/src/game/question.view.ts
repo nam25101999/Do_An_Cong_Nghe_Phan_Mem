@@ -6,8 +6,9 @@ export type FullQuestion = Question & { category: Category };
 const order = (seed: string, q: Question) => optionOrder(`${seed}:${q.id}`, q.options.length);
 
 // Bản gửi cho người chơi trước khi trả lời: không có đáp án, không có giải thích.
-export const askView = (seed: string, q: FullQuestion) => ({
-  text: q.text, figure: q.figure, options: order(seed, q).map(i => q.options[i]!), difficulty: q.difficulty, category: q.category.name, limitMs: TIME_LIMIT_MS[q.difficulty],
+// Câu trí nhớ: memorizeMs là thời gian xem hình còn lại; hết thời gian thì máy chủ không gửi hình nữa.
+export const askView = (seed: string, q: FullQuestion, memorizeMs = 0) => ({
+  text: q.text, figure: q.memorizeMs && memorizeMs <= 0 ? null : q.figure, memory: !!q.memorizeMs, memorizeMs: Math.max(0, memorizeMs), options: order(seed, q).map(i => q.options[i]!), difficulty: q.difficulty, category: q.category.name, limitMs: TIME_LIMIT_MS[q.difficulty],
 });
 // Đổi qua lại giữa vị trí hiển thị và vị trí gốc.
 export const toOriginal = (seed: string, q: Question, shown: number | null) => (shown === null ? null : order(seed, q)[shown] ?? null);

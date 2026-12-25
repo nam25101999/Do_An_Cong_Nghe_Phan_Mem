@@ -76,8 +76,9 @@ export class AuthService {
     this.attempts.clear(key);
     const username = deletedUsername(userId);
     await this.db.$transaction([
-      this.db.user.update({ where: { id: userId }, data: { username, email: `${userId}@da-xoa.invalid`, displayName: 'Người chơi đã xóa', avatar: 'fox', passwordHash: '!', banned: true } }),
+      this.db.user.update({ where: { id: userId }, data: { username, email: `${userId}@da-xoa.invalid`, displayName: 'Người chơi đã xóa', avatar: 'fox', frame: 'rank', passwordHash: '!', banned: true } }),
       this.db.loginSession.deleteMany({ where: { userId } }), this.db.ranking.deleteMany({ where: { userId } }), this.db.missionProgress.deleteMany({ where: { userId } }),
+      this.db.friendship.deleteMany({ where: { OR: [{ userAId: userId }, { userBId: userId }] } }),
       this.db.questionReport.updateMany({ where: { userId }, data: { note: '' } }),
       this.db.tournamentEntry.deleteMany({ where: { userId, tournament: { status: 'OPEN' } } }),
     ]);

@@ -57,14 +57,15 @@ export class MatchRoom {
   get limitMs() { return this.limit(this.questions[this.index]!); }
   private limit(q: FullQuestion) { return this.t.questionMs ?? TIME_LIMIT_MS[q.difficulty]; }
   private ask(index: number) {
-    this.index = index; this.phase = 'question'; this.startedAt = Date.now();
+    const memorize = this.questions[index]!.memorizeMs ?? 0; // câu trí nhớ: cả hai xem hình trước, đồng hồ chạy sau
+    this.index = index; this.phase = 'question'; this.startedAt = Date.now() + memorize;
     for (const p of this.players.values()) p.pending = null;
-    this.after(this.limit(this.questions[index]!), () => this.reveal());
+    this.after(memorize + this.limit(this.questions[index]!), () => this.reveal());
     this.hooks.changed(this);
   }
   answer(userId: string, index: number, shown: number): boolean {
     const p = this.players.get(userId), q = this.questions[index];
-    if (this.phase !== 'question' || index !== this.index || !p || !q || p.pending) return false;
+    if (this.phase !== 'question' || index !== this.index || !p || !q || p.pending || Date.now() < this.startedAt) return false;
     const choice = toOriginal(this.id, q, shown);
     if (choice === null) return false;
     const timeMs = Date.now() - this.startedAt, correct = choice === q.answerIndex;
@@ -147,7 +148,7 @@ export class MatchRoom {
     return {
       id: this.id, type: this.type, code: this.code, phase: this.phase, note: this.note, index: this.index, total: this.questions.length,
       remainingMs: timed ? Math.max(0, this.endsAt - now) : null,
-      question: q && ['question', 'reveal'].includes(this.phase) ? { ...askView(this.id, q), limitMs: this.limit(q) } : null,
+      question: q && ['question', 'reveal'].includes(this.phase) ? { ...askView(this.id, q, this.startedAt - now), ...(reveal && { figure: q.figure }), limitMs: this.limit(q) } : null,
       myChoice: q && me.pending ? toShown(this.id, q, me.pending.choice) : null,
       reveal: reveal && q ? revealView(this.id, q) : null,
       me: card(me), rival: rival ? card(rival) : null,

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, NotFoundException, Param, Patch, Query } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { displayName } from '../auth/auth.controller.js';
 import { Me } from '../auth/auth.guard.js';
@@ -6,19 +6,23 @@ import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
 import { seasonKey, weekKey } from '../core/time.js';
 import { Zod } from '../core/zod.pipe.js';
+import { FriendsService } from '../friends/friends.service.js';
 import { metricValue } from '../game/achievements.js';
 import { tierOf } from '../game/scoring.js';
 import type { User } from '../generated/prisma/client.js';
+import { FRAME_CODES, framesFor } from './frames.js';
 import { publicMe, publicPlayer } from './player.view.js';
 
-export const AVATARS = ['fox', 'owl', 'tiger', 'panda', 'whale', 'dragon', 'cat', 'robot', 'lion', 'wolf'] as const;
-const profileBody = z.object({ displayName, avatar: z.enum(AVATARS) });
+export const AVATARS = ['fox', 'owl', 'tiger', 'panda', 'whale', 'dragon', 'cat', 'robot', 'lion', 'wolf', 'unicorn', 'octopus', 'eagle', 'shark', 'turtle', 'bee'] as const;
+const profileBody = z.object({ displayName, avatar: z.enum(AVATARS), frame: z.enum(FRAME_CODES).optional() });
 const boardQuery = z.object({ period: z.enum(['all', 'week', 'season', 'rating']).default('all') });
 const TOP = 50;
 
 @Controller()
 export class PlayersController {
-  constructor(private readonly db: Db, private readonly cache: Cache) {}
+  constructor(private readonly db: Db, private readonly cache: Cache, private readonly friends: FriendsService) {}
+
+  @Get('frames') frames(@Me() me: User) { return framesFor(me); }
 
   @Get('leaderboard')
   async leaderboard(@Me() me: User, @Query(new Zod(boardQuery)) { period }: z.output<typeof boardQuery>) {
@@ -61,21 +65,24 @@ export class PlayersController {
   async profile(@Me() me: User, @Param('username') username: string) {
     const u = username === 'me' ? me : await this.db.user.findFirst({ where: { username: username.toLowerCase().slice(0, 20), banned: false } });
     if (!u) throw new NotFoundException('Không tìm thấy người chơi này');
-    const [unlocked, byCategory] = await Promise.all([
+    const [unlocked, relation, byCategory] = await Promise.all([
       this.db.userAchievement.findMany({ where: { userId: u.id }, orderBy: { unlockedAt: 'desc' }, include: { achievement: true } }),
+      this.friends.relation(me.id, u.id),
       this.db.$queryRaw<{ name: string; total: number; correct: number }[]>`
         SELECT c.name, count(a.id)::int AS total, count(a.id) FILTER (WHERE a.correct)::int AS correct
         FROM "Category" c JOIN "Question" q ON q."categoryId" = c.id JOIN "GameAnswer" a ON a."questionId" = q.id
-        WHERE a."userId" = ${u.id}::uuid GROUP BY c.id ORDER BY c.id`,
+          LEFT JOIN "GameSession" s ON s.id = a."sessionId"
+        WHERE a."userId" = ${u.id}::uuid AND (s.id IS NULL OR s.status = 'FINISHED') GROUP BY c.id ORDER BY c.id`,
     ]);
     return {
-      ...publicPlayer(u), isMe: u.id === me.id, joinedAt: u.createdAt, xp: u.xp, tierInfo: tierOf(u.rating), byCategory,
+      ...publicPlayer(u), isMe: u.id === me.id, relation, joinedAt: u.createdAt, xp: u.xp, tierInfo: tierOf(u.rating), byCategory,
       stats: { gamesPlayed: u.gamesPlayed, correctAnswers: u.correctAnswers, totalAnswers: u.totalAnswers, bestCombo: u.bestCombo, bestEndless: u.bestEndless, perfectGames: u.perfectGames, dailyCompleted: u.dailyCompleted, wins: u.wins, losses: u.losses, draws: u.draws, streak: u.streak, longestStreak: u.longestStreak },
       achievements: unlocked.map(a => ({ code: a.code, name: a.achievement.name, icon: a.achievement.icon, unlockedAt: a.unlockedAt })),
     };
   }
   @Patch('players/me')
   async update(@Me() me: User, @Body(new Zod(profileBody)) data: z.output<typeof profileBody>) {
+    if (data.frame && !framesFor(me).find(f => f.code === data.frame)!.unlocked) throw new ConflictException('Bạn chưa mở khung này');
     return { user: publicMe(await this.db.user.update({ where: { id: me.id }, data })) };
   }
 }

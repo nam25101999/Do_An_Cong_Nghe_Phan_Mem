@@ -6,25 +6,25 @@ import type { Row } from './questions.js';
 // Mỗi dạng có hạt giống riêng theo tên: thêm dạng mới không làm đổi các câu cũ.
 let seed = 0;
 const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
-const one = <T>(list: readonly T[]): T => list[int(0, list.length - 1)]!;
-const sample = <T>(list: readonly T[], n: number): T[] => { const rest = [...list]; return Array.from({ length: n }, () => rest.splice(int(0, rest.length - 1), 1)[0]!); };
-const range = (n: number, from = 0) => Array.from({ length: n }, (_, i) => i + from);
+export const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
+export const one = <T>(list: readonly T[]): T => list[int(0, list.length - 1)]!;
+export const sample = <T>(list: readonly T[], n: number): T[] => { const rest = [...list]; return Array.from({ length: n }, () => rest.splice(int(0, rest.length - 1), 1)[0]!); };
+export const range = (n: number, from = 0) => Array.from({ length: n }, (_, i) => i + from);
 const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
 const vn = (n: number) => String(n).replace('-', '−').replace('.', ',');
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 const frac = (a: number, b: number) => { const g = gcd(a, b); return a / g === b / g ? '1' : `${a / g}/${b / g}`; };
-const permutations = <T>(l: T[]): T[][] => (l.length < 2 ? [l] : l.flatMap((x, i) => permutations([...l.slice(0, i), ...l.slice(i + 1)]).map(p => [x, ...p])));
+export const permutations = <T>(l: T[]): T[][] => (l.length < 2 ? [l] : l.flatMap((x, i) => permutations([...l.slice(0, i), ...l.slice(i + 1)]).map(p => [x, ...p])));
 
 type Make = () => Row | null; // null: bộ số không đẹp, bốc lại
-function gen(key: string, count: number, make: Make): Row[] {
+export function gen(key: string, count: number, make: Make): Row[] {
   seed = [...key].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
   const rows = new Map<string, Row>();
   for (let i = 0; rows.size < count && i < 4000; i++) { const r = make(); if (r && !rows.has(r[0])) rows.set(r[0], r); }
   if (rows.size < count) throw new Error(`Dạng ${key} chỉ sinh được ${rows.size}/${count} câu`);
   return [...rows.values()];
 }
-function numeric(text: string, answer: number, explanation: string, near: number[] = [], unit = '', figure?: string): Row {
+export function numeric(text: string, answer: number, explanation: string, near: number[] = [], unit = '', figure?: string): Row {
   if (!Number.isInteger(answer)) throw new Error(`Đáp án phải là số nguyên: ${text}`);
   const wrong = new Set<number>(), ok = (n: number) => Number.isInteger(n) && n !== answer && (n >= 0 || answer < 0);
   for (const n of near) if (ok(n) && wrong.size < 3) wrong.add(n);
@@ -32,7 +32,7 @@ function numeric(text: string, answer: number, explanation: string, near: number
   while (wrong.size < 3) { const n = answer + step * one([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]); if (ok(n)) wrong.add(n); }
   return [text, [answer, ...wrong].map(n => vn(n) + unit) as Row[1], explanation, figure];
 }
-function choice(text: string, answer: string, all: readonly string[], explanation: string, figure?: string): Row {
+export function choice(text: string, answer: string, all: readonly string[], explanation: string, figure?: string): Row {
   return [text, [answer, ...sample([...new Set(all)].filter(x => x !== answer), 3)] as Row[1], explanation, figure];
 }
 const next = (l: number[], from = 'Số') => `${from} tiếp theo của dãy ${l.map(vn).join(', ')}, … là số nào?`;

@@ -1,10 +1,11 @@
-// Ngân hàng câu hỏi gốc: 120 câu viết tay ở đây, cộng với more-questions.ts, extra-questions.ts và knowledge-questions.ts.
+// Ngân hàng câu hỏi gốc: 120 câu viết tay ở đây, cộng với more-questions.ts, extra-questions.ts và knowledge-questions.ts, challenge-questions.ts.
 // Mỗi câu: [đề bài, [ĐÁP ÁN ĐÚNG, sai, sai, sai], giải thích, hình?]. Lệnh seed tự đổi vị trí đáp án đúng.
 import type { Difficulty } from '../src/generated/prisma/client.js';
+import { CHALLENGE } from './challenge-questions.js';
 import { EXTRA } from './extra-questions.js';
 import { MORE } from './more-questions.js';
 
-export type Row = [text: string, options: [string, string, string, string], explanation: string, figure?: string];
+export type Row = [text: string, options: [string, string, string, string], explanation: string, figure?: string, memorizeMs?: number];
 interface Bank { slug: string; name: string; description: string; icon: string; EASY: Row[]; MEDIUM: Row[]; HARD: Row[]; EXPERT: Row[] }
 
 const BASE: Bank[] = [
@@ -175,10 +176,11 @@ const BASE: Bank[] = [
     ] },
 ];
 
-export const BANK: Bank[] = BASE.map(c => {
-  const more = MORE[c.slug]!, extra = EXTRA[c.slug]!, seen = new Set<string>();
+const MEMORY: Bank = { slug: 'tri-nho', name: 'Trí nhớ', description: 'Xem hình vài giây, hình biến mất rồi trả lời', icon: 'memory', EASY: [], MEDIUM: [], HARD: [], EXPERT: [] };
+export const BANK: Bank[] = [...BASE, MEMORY].map(c => {
+  const more = MORE[c.slug], extra = EXTRA[c.slug], challenge = CHALLENGE[c.slug], seen = new Set<string>();
   // Câu sinh tự động có thể trùng đề với câu viết tay; giữ câu đầu tiên.
-  const merge = (level: Difficulty) => [...c[level], ...more[level], ...extra[level]].filter(([text]) => !seen.has(text) && seen.add(text));
+  const merge = (level: Difficulty) => [...c[level], ...(more?.[level] ?? []), ...(extra?.[level] ?? []), ...(challenge?.[level] ?? [])].filter(([text]) => !seen.has(text) && seen.add(text));
   return { ...c, EASY: merge('EASY'), MEDIUM: merge('MEDIUM'), HARD: merge('HARD'), EXPERT: merge('EXPERT') };
 });
 

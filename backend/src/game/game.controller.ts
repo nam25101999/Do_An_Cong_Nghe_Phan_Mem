@@ -30,7 +30,7 @@ export class GameController {
   }
   // Câu hỏi dùng thử ở trang chủ, đổi mỗi ngày.
   private sample() {
-    return this.cache.remember(`sample:${dayKey(new Date())}`, 3600, async () => (await this.questions.choose(1, { difficulty: 'EASY' }))[0]!);
+    return this.cache.remember(`sample:${dayKey(new Date())}`, 3600, async () => (await this.questions.choose(1, { difficulty: 'EASY', noMemory: true }))[0]!);
   }
   @Public() @Get('sample')
   async getSample() {

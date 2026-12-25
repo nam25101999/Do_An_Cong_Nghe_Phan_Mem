@@ -9,6 +9,8 @@
 
 ## Đã sửa
 
+- Tỉ lệ đúng ở tổng quan và theo chủ đề tính cả ván chưa xong.
+- Lời mời kết bạn từ người lạ làm đầy danh sách của người nhận.
 - Trang đấu trường bị sập khi vào trận giải đấu hoặc trận với máy, do các trận này không có mã phòng.
 - Trang tổng quan và trang quản trị tràn ngang trên điện thoại.
 - Mở ván sinh tồn hoặc thử thách ngày rồi dừng ngay vẫn được tính ván, giữ chuỗi ngày và nhận thưởng nhiệm vụ.

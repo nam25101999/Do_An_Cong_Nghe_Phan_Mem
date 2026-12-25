@@ -7,6 +7,7 @@ import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
 import { Zod } from '../core/zod.pipe.js';
 import { QuestionService } from '../game/question.service.js';
+import { loadSuspects } from './suspects.js';
 import { AuditService } from '../system/audit.service.js';
 import type { User } from '../generated/prisma/client.js';
 import { publicPlayer } from '../players/player.view.js';
@@ -20,9 +21,9 @@ const userBody = z.object({ role: z.enum(['USER', 'ADMIN']).optional(), banned: 
 const questionQuery = z.object({ page, q: z.string().trim().max(100).default(''), category: z.coerce.number().int().optional(), difficulty: difficulty.optional(), active: z.enum(['true', 'false']).optional() });
 const questionBody = z.object({
   categoryId: z.number().int(), difficulty, text: text(500, 'đề bài'), figure: z.string().trim().max(300).nullish().transform(v => v || null),
-  options: z.array(text(120, 'đáp án')).min(2, 'Cần ít nhất 2 đáp án').max(6, 'Tối đa 6 đáp án'), answerIndex: z.number().int().min(0), explanation: text(600, 'giải thích'), active: z.boolean().default(true),
-}).refine(q => q.answerIndex < q.options.length, 'Bạn chưa chọn đáp án đúng').refine(q => new Set(q.options).size === q.options.length, 'Các đáp án không được trùng nhau');
-const categoryBody = z.object({ name: text(50, 'tên chủ đề'), description: z.string().trim().max(200).default(''), icon: z.enum(['brain', 'puzzle', 'calculator', 'eye', 'book']).default('brain') });
+  options: z.array(text(120, 'đáp án')).min(2, 'Cần ít nhất 2 đáp án').max(6, 'Tối đa 6 đáp án'), answerIndex: z.number().int().min(0), explanation: text(600, 'giải thích'), memorizeMs: z.number().int().min(2000, 'Thời gian ghi nhớ từ 2 đến 30 giây').max(30_000, 'Thời gian ghi nhớ từ 2 đến 30 giây').nullish(), active: z.boolean().default(true),
+}).refine(q => q.answerIndex < q.options.length, 'Bạn chưa chọn đáp án đúng').refine(q => new Set(q.options).size === q.options.length, 'Các đáp án không được trùng nhau').refine(q => !q.memorizeMs || q.figure, 'Câu trí nhớ cần có hình để ghi nhớ');
+const categoryBody = z.object({ name: text(50, 'tên chủ đề'), description: z.string().trim().max(200).default(''), icon: z.enum(['brain', 'puzzle', 'calculator', 'eye', 'book', 'memory']).default('brain') });
 const slugify = (s: string) => s.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
 const duplicate = (message: string) => (e: { code?: string }): never => {
   if (e.code === 'P2002') throw new ConflictException(message);
@@ -70,6 +71,8 @@ export class AdminController {
     await this.audit.log(me, `Cập nhật @${u.username}: ${data.role ? `quyền ${data.role}` : ''}${data.banned === undefined ? '' : data.banned ? 'khóa tài khoản' : 'mở khóa'}`);
     return { id: u.id, role: u.role, banned: u.banned };
   }
+
+  @Get('suspects') suspects() { return this.cache.remember('admin:suspects', 60, () => loadSuspects(this.db)); }
 
   // Người chơi quên mật khẩu: cấp mật khẩu tạm, chỉ hiện một lần. Không dùng được với quản trị viên khác.
   @Post('users/:id/password') @HttpCode(200)

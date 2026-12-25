@@ -22,12 +22,15 @@ export class GameService {
   async startEndless(userId: string) {
     return this.open(userId, { mode: 'ENDLESS', lives: ENDLESS_LIVES, questionIds: await this.questions.choose(1, { difficulty: 'EASY', userIds: [userId] }) });
   }
+  // Đồng hồ của câu bắt đầu chạy sau khi hết thời gian ghi nhớ, nên với câu trí nhớ mốc này nằm ở tương lai.
+  private async startsAt(questionId: number) { return new Date(Date.now() + ((await this.questions.get(questionId)).memorizeMs ?? 0)); }
   private async open(userId: string, data: Pick<GameSession, 'mode' | 'questionIds'> & Partial<GameSession>) {
     // Mỗi người chỉ có một ván đang chạy. Lượt sinh tồn dở được chốt điểm, ván chơi đơn dở thì bỏ.
     for (const run of await this.db.gameSession.findMany({ where: { userId, status: 'ACTIVE', mode: 'ENDLESS' }, select: { id: true } })) await this.quit(userId, run.id);
+    const questionStartedAt = await this.startsAt(data.questionIds[0]!);
     const [, session] = await this.db.$transaction([
       this.db.gameSession.updateMany({ where: { userId, status: 'ACTIVE', mode: { not: 'DAILY' } }, data: { status: 'ABANDONED', questionStartedAt: null } }),
-      this.db.gameSession.create({ data: { ...data, userId, questionStartedAt: new Date() } }),
+      this.db.gameSession.create({ data: { ...data, userId, questionStartedAt } }),
     ]);
     return this.view(session);
   }
@@ -72,7 +75,7 @@ export class GameService {
   }
   async startDaily(userId: string) {
     const daily = await this.today();
-    await this.db.gameSession.createMany({ data: [{ userId, mode: 'DAILY', day: daily.day, questionIds: daily.questionIds, questionStartedAt: new Date() }], skipDuplicates: true });
+    await this.db.gameSession.createMany({ data: [{ userId, mode: 'DAILY', day: daily.day, questionIds: daily.questionIds, questionStartedAt: await this.startsAt(daily.questionIds[0]!) }], skipDuplicates: true });
     const session = await this.db.gameSession.findUniqueOrThrow({ where: { userId_day: { userId, day: daily.day } } });
     if (session.status !== 'ACTIVE') throw new ConflictException('Bạn đã chơi thử thách hôm nay rồi, hẹn bạn ngày mai');
     return this.view(session);
@@ -89,6 +92,7 @@ export class GameService {
     const s = await this.own(userId, id), now = new Date();
     if (s.status !== 'ACTIVE' || s.currentIndex !== index || !s.questionStartedAt) throw new ConflictException('Câu này đã được trả lời');
     const q = await this.questions.get(s.questionIds[index]!), limit = TIME_LIMIT_MS[q.difficulty], elapsed = now.getTime() - s.questionStartedAt.getTime();
+    if (elapsed < 0) throw new ConflictException('Bạn ghi nhớ hình xong rồi mới trả lời được');
     const choice = elapsed > limit + NETWORK_GRACE_MS ? null : toOriginal(s.id, q, shown);
     const correct = choice === q.answerIndex, timeMs = Math.min(elapsed, limit);
     const { points, combo } = scoreAnswer({ difficulty: q.difficulty, correct, timeMs, combo: s.combo });
@@ -126,7 +130,7 @@ export class GameService {
       if (!q) throw new ConflictException('Ngân hàng câu hỏi đang trống');
       questionIds.push(q.id);
     }
-    await this.db.gameSession.updateMany({ where: { id, status: 'ACTIVE', currentIndex: s.currentIndex, questionStartedAt: null }, data: { questionIds, currentIndex: index, questionStartedAt: new Date() } });
+    await this.db.gameSession.updateMany({ where: { id, status: 'ACTIVE', currentIndex: s.currentIndex, questionStartedAt: null }, data: { questionIds, currentIndex: index, questionStartedAt: await this.startsAt(questionIds[index]!) } });
     return this.state(userId, id);
   }
   private close(id: string, status: 'ABANDONED' | 'FINISHED', at: Date) {
@@ -150,14 +154,14 @@ export class GameService {
       id: s.id, mode: s.mode, status: s.status, index: s.currentIndex, total: s.mode === 'ENDLESS' ? null : s.questionIds.length,
       score: s.score, combo: s.combo, lives: s.lives, correctCount: s.correctCount,
     };
-    const q = await this.questions.get(s.questionIds[s.currentIndex]!), ask = askView(s.id, q);
+    const q = await this.questions.get(s.questionIds[s.currentIndex]!);
     if (s.questionStartedAt) {
-      const remainingMs = Math.max(0, s.questionStartedAt.getTime() + ask.limitMs - Date.now());
+      const memorizeMs = s.questionStartedAt.getTime() - Date.now(), ask = askView(s.id, q, memorizeMs), remainingMs = Math.max(0, memorizeMs + ask.limitMs);
       return { ...base, question: { ...ask, remainingMs }, reveal: null };
     }
     const last = await this.db.gameAnswer.findUnique({ where: { sessionId_orderIndex: { sessionId: s.id, orderIndex: s.currentIndex } } });
     if (!last) return { ...base, question: null, reveal: null };
-    return { ...base, question: { ...ask, remainingMs: 0 }, reveal: { ...revealView(s.id, q), choice: toShown(s.id, q, last.choice), correct: last.correct, points: last.points } };
+    return { ...base, question: { ...askView(s.id, q), figure: q.figure, remainingMs: 0 }, reveal: { ...revealView(s.id, q), choice: toShown(s.id, q, last.choice), correct: last.correct, points: last.points } };
   }
 
   async result(userId: string, id: string) {

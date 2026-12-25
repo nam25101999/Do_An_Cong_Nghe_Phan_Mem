@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import type { ArenaState } from './types';
@@ -15,6 +16,7 @@ const Context = createContext<Arena | null>(null);
 // Một kết nối thời gian thực cho cả ứng dụng, nên đang tìm trận vẫn xem được trang khác.
 export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const [{ state, receivedAt }, setState] = useState<{ state: ArenaState | null; receivedAt: number }>({ state: null, receivedAt: 0 });
+  const client = useQueryClient();
   const [offer, setOffer] = useState<string | null>(null); // mã trận mà đối thủ vừa mời đấu lại
   const [online, setOnline] = useState(false), socket = useRef<Socket | null>(null);
   const send = useCallback(async (event: string, body?: unknown) => {
@@ -39,8 +41,10 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(expire); setOffer(matchId); expire = setTimeout(() => setOffer(null), 28_000);
       toast(`${from} muốn đấu lại với bạn`, { id: 'rematch', duration: 28_000, action: { label: 'Đấu luôn', onClick: () => void send('match:rematch', { matchId }) } });
     });
+    s.on('arena:invite', ({ code, from }: { code: string; from: string }) => { toast(`${from} mời bạn đấu 1v1`, { id: `invite-${code}`, duration: 25_000, position: 'bottom-right', action: { label: 'Vào phòng', onClick: () => void send('room:join', { code }) } }); });
+    s.on('friends:changed', () => { for (const key of ['friends', 'notifications', 'profile']) void client.invalidateQueries({ queryKey: [key] }); });
     return () => { clearTimeout(retry); clearTimeout(expire); s.disconnect(); };
-  }, [send]);
+  }, [send, client]);
   const clear = useCallback(() => setState(s => ({ ...s, state: { searching: null, match: null } })), []);
   const value = useMemo(() => ({ state, receivedAt, online, send, clear, offer }), [state, receivedAt, online, send, clear, offer]);
   return <Context value={value}>{children}</Context>;

@@ -130,3 +130,45 @@ test('máy luyện tập: chọn đáp án hợp lệ, mức khó đúng nhiều
   };
   assert.ok(Math.abs(rate('EASY') - 0.45) < 0.06); assert.ok(Math.abs(rate('HARD') - 0.87) < 0.06);
 });
+// Giải lại từng câu trí nhớ, mật mã, loại trừ và ma trận chỉ từ những gì người chơi thấy, không dùng lại mã sinh câu hỏi.
+const rowsOf = (slug: string) => { const c = BANK.find(x => x.slug === slug)!; return LEVELS.flatMap(l => c[l].map(([text, [answer], , figure, ms]) => ({ text, answer, cells: (figure ?? '').split(' / ').map(r => r.split(' ')), ms }))); };
+test('câu trí nhớ: hình khớp với đáp án và có thời gian ghi nhớ', () => {
+  const rows = rowsOf('tri-nho'); assert.ok(rows.length >= 100);
+  for (const { text, answer, cells, ms } of rows) {
+    assert.ok(ms! >= 4000 && ms! <= 12_000, text);
+    const flat = cells.flat(), find = (re: RegExp) => text.match(re)!.slice(1), value = new Map(cells.map(([k, v]) => [k, Number(v)]));
+    const got = text.includes('đứng ngay sau') ? flat[flat.indexOf(find(/ngay sau (.+)\?/)[0]!) + 1]
+      : text.includes('không có trong hàng') ? find(/các hình (.+), hình nào/)[0]!.split(/, | và /).filter(x => !flat.includes(x)).join()
+      : text.includes('cột') && text.includes('hàng 3 là') || /hình ở hàng \d/.test(text) ? cells[Number(find(/ở hàng (\d)/)[0]) - 1]![Number(find(/cột (\d) là/)[0]) - 1]
+      : text.includes('Đọc ngược') ? flat.toReversed().join('')
+      : text.includes('bao nhiêu hình') ? String(flat.filter(x => x === find(/bao nhiêu hình (.+)\?/)[0]).length)
+      : text.includes('ngay dưới') ? cells.flatMap((r, y) => r.map((x, c) => (x === find(/ngay dưới (.+)\?/)[0] ? cells[y + 1]![c]! : ''))).join('')
+      : text.includes('Tổng hai số') ? String(find(/của (.+) và (.+) là/).reduce((s, x) => s + value.get(x)!, 0))
+      : find(/Trong (.+), hình nào/)[0]!.split(/, | và /).reduce((a, b) => (value.get(b)! > value.get(a)! ? b : a));
+    assert.equal(got, answer, text);
+  }
+});
+test('mật mã, loại trừ và ma trận hình chỉ có một đáp án', () => {
+  let codes = 0, pets = 0, squares = 0;
+  for (const { text, answer } of rowsOf('logic')) {
+    if (text.startsWith('Mật mã')) {
+      codes++;
+      const clues = [...text.matchAll(/(\d{3}): ([^.]+)\./g)].map(([, g, s]) => ({ g: g!, right: Number(s!.match(/(\d) chữ số đúng cả/)?.[1] ?? 0), near: Number(s!.match(/(\d) chữ số đúng nhưng/)?.[1] ?? 0) }));
+      const fits: string[] = [];
+      for (let n = 0; n < 1000; n++) { const c = String(n).padStart(3, '0'); if (new Set(c).size === 3 && clues.every(({ g, right, near }) => { let r = 0, w = 0; for (let i = 0; i < 3; i++) if (g[i] === c[i]) r++; else if (c.includes(g[i]!)) w++; return r === right && w === near; })) fits.push(c); }
+      assert.deepEqual(fits, [answer], text);
+    } else if (text.includes('mỗi người nuôi một con')) {
+      pets++;
+      const [, names, list] = text.match(/^(.+) mỗi người nuôi một con khác nhau: ([^.]+)\./)!, who = names!.split(/, | và /), kinds = list!.split(', '), ban = [...text.matchAll(/([A-ZĐ]\p{L}*) không nuôi (\p{L}+)/gu)].map(m => `${m[1]}-${m[2]}`), target = text.match(/Ai nuôi (.+)\?/)![1]!;
+      const found = new Set<string>(); let ways = 0;
+      const place = (i: number, left: string[], owner: string) => { if (i === who.length) { ways++; found.add(owner); return; } for (const k of left) if (!ban.includes(`${who[i]}-${k}`)) place(i + 1, left.filter(x => x !== k), k === target ? who[i]! : owner); };
+      place(0, kinds, ''); assert.equal(ways, 1, text); assert.deepEqual([...found], [answer], text);
+    }
+  }
+  for (const { text, answer, cells } of rowsOf('thi-giac')) if (text.startsWith('Mỗi hàng và mỗi cột có đủ ba loại')) {
+    squares++;
+    const full = cells.map(r => r.map(x => (x === '?' ? answer : x))), lines = [...full, ...[0, 1, 2].map(c => full.map(r => r[c]!))];
+    for (const l of lines) { assert.equal(new Set(l.map(x => x[0])).size, 3, text); assert.equal(new Set(l.map(x => x.length)).size, 3, text); }
+  }
+  assert.ok(codes >= 20 && pets >= 20 && squares >= 10, `${codes} ${pets} ${squares}`);
+});

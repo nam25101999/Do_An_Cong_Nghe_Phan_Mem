@@ -14,7 +14,7 @@ import { api } from '@/lib/api';
 
 export interface AdminCategory { id: number; slug: string; name: string; description: string; icon: string; questions: number }
 export const useCategories = () => useQuery({ queryKey: ['admin', 'categories'], queryFn: () => api<AdminCategory[]>('/admin/categories') });
-const ICONS: [string, string][] = [['brain', 'Bộ não'], ['puzzle', 'Mảnh ghép'], ['calculator', 'Máy tính'], ['eye', 'Con mắt'], ['book', 'Quyển sách']];
+const ICONS: [string, string][] = [['brain', 'Bộ não'], ['puzzle', 'Mảnh ghép'], ['calculator', 'Máy tính'], ['eye', 'Con mắt'], ['book', 'Quyển sách'], ['memory', 'Bộ nhớ']];
 
 function CategoryForm({ value, onDone }: { value: AdminCategory | null; onDone: () => void }) {
   const [icon, setIcon] = useState(value?.icon ?? 'brain'), save = useMutation({ mutationFn: (body: object) => api(value ? `/admin/categories/${value.id}` : '/admin/categories', { method: value ? 'PUT' : 'POST', body }), onSuccess: () => { toast.success('Đã lưu chủ đề'); onDone(); } });

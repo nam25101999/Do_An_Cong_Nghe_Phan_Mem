@@ -1,6 +1,6 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import { Award, Bell, Crown, Gift, Trophy } from 'lucide-react';
+import { Award, Bell, Crown, Gift, Trophy, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from './ui/button';
@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { when, type Notice } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const ICON = { mission: Gift, achievement: Award, season: Trophy, tournament: Crown }, KEY = 'brain-arena:da-xem';
+const ICON = { mission: Gift, achievement: Award, season: Trophy, tournament: Crown, friend: UserPlus }, KEY = 'brain-arena:da-xem';
 const read = (user: string): string[] => { try { return JSON.parse(localStorage.getItem(`${KEY}:${user}`) ?? '[]') as string[]; } catch { return []; } };
 
 // Thông báo lấy từ dữ liệu thật trên máy chủ; “đã xem” chỉ nhớ trên trình duyệt này.

@@ -26,6 +26,7 @@
   --animate-breathe: breathe 2.6s ease-in-out infinite;
   --animate-urgent: urgent .5s ease-in-out infinite alternate;
   --animate-spin-slow: spin 22s linear infinite;
+  --animate-drift: drift 30s linear infinite;
 }
 :root {
   color-scheme: dark;
@@ -56,6 +57,13 @@
 /* Vệt sáng quét qua một lần khi thành tựu vừa mở. */
 @utility sheen { &::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .28) 50%, transparent 60%); transform: translateX(-100%); animation: sheen .9s .5s ease-out; } }
 @keyframes sheen { to { transform: translateX(100%); } }
+/* Vệt sáng lướt qua thỉnh thoảng, dùng cho khung avatar, huy hiệu và thanh XP. */
+@utility sheen-loop { &::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / .32) 50%, transparent 58%); transform: translateX(-100%); animation: sheen-loop 6s 1s ease-in-out infinite; } }
+@keyframes sheen-loop { 0%, 78% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes drift { 0% { opacity: 0; } 12%, 80% { opacity: .5; } 100% { opacity: 0; transform: translate(3vw, -102vh); } }
+/* Ánh sáng quét qua huy hiệu hạng. */
+@utility badge-glint { animation: glint 5s 1.2s ease-in-out infinite; }
+@keyframes glint { 0%, 70% { transform: translateX(0); } 100% { transform: translateX(80px); } }
 @utility ring-draw { animation: draw .9s ease-out both; }
 @keyframes draw { from { stroke-dasharray: 0 var(--len); } }
 @keyframes shimmer { to { background-position: 0 0; } }

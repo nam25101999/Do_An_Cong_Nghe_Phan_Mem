@@ -9,6 +9,7 @@ import { ArenaError, ArenaService } from './arena.service.js';
 type Ack = (reply: { ok: true; data?: unknown } | { ok: false; error: string }) => void;
 const answer = z.object({ index: z.number().int().min(0).max(50), choice: z.number().int().min(0).max(5) });
 const practice = z.object({ level: z.enum(BOT_LEVELS).default('NORMAL') });
+const invite = z.object({ username: z.string().trim().min(1).max(20) });
 const rematch = z.object({ matchId: z.uuid() });
 const join = z.object({ code: z.string().trim().min(4).max(10) });
 
@@ -53,6 +54,12 @@ export class ArenaGateway implements OnGatewayInit, OnGatewayConnection {
     on('room:create', () => arena.createRoom(userId));
     on('room:join', body => arena.joinRoom(userId, join.parse(body).code));
     on('practice:start', body => arena.startPractice(userId, practice.parse(body ?? {}).level));
+    let invitedAt = 0;
+    on('room:invite', async body => {
+      const { username } = invite.parse(body);
+      if (Date.now() - invitedAt < 3000) throw new ArenaError('Bạn mời quá nhanh, chờ vài giây nhé');
+      invitedAt = Date.now(); await arena.invite(userId, username);
+    });
     on('match:rematch', body => arena.rematch(userId, rematch.parse(body).matchId));
     on('room:leave', () => arena.leaveRoom(userId));
     on('match:answer', body => { const { index, choice } = answer.parse(body); arena.answer(userId, index, choice); });

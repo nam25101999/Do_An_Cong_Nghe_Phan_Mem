@@ -8,7 +8,7 @@ import { Providers } from './providers';
 
 export const metadata: Metadata = {
   title: { default: 'Brain Arena · Đấu trường trí tuệ', template: '%s · Brain Arena' },
-  description: 'Giải đố IQ, logic, toán, thị giác và kiến thức. Chơi một mình hoặc đấu 1v1 theo thời gian thực.',
+  description: 'Giải đố IQ, logic, toán, thị giác, trí nhớ và kiến thức. Chơi một mình hoặc đấu 1v1 theo thời gian thực.',
 };
 export const viewport: Viewport = { themeColor: '#080b18' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

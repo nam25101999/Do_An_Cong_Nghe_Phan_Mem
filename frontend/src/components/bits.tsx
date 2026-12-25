@@ -1,14 +1,15 @@
 'use client';
-import { BookOpen, Brain, Calculator, CalendarDays, Crown, Eye, Flame, Gamepad2, Heart, Infinity as InfinityIcon, Medal, Puzzle, Rocket, Shield, Star, Swords, Trophy, Zap, type LucideIcon } from 'lucide-react';
+import { BookOpen, Brain, BrainCircuit, Calculator, CalendarDays, Crown, Eye, Flame, Gamepad2, Heart, Infinity as InfinityIcon, Medal, Puzzle, Rocket, Shield, Star, Swords, Trophy, Zap, type LucideIcon } from 'lucide-react';
+import { m } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { DIFFICULTY, type Difficulty, type Unlocked } from '@/lib/types';
 
-const ICONS: Record<string, LucideIcon> = { brain: Brain, puzzle: Puzzle, calculator: Calculator, eye: Eye, book: BookOpen, swords: Swords, gamepad: Gamepad2, medal: Medal, flame: Flame, zap: Zap, star: Star, calendar: CalendarDays, heart: Heart, infinity: InfinityIcon, trophy: Trophy, crown: Crown, shield: Shield, rocket: Rocket };
+const ICONS: Record<string, LucideIcon> = { memory: BrainCircuit, brain: Brain, puzzle: Puzzle, calculator: Calculator, eye: Eye, book: BookOpen, swords: Swords, gamepad: Gamepad2, medal: Medal, flame: Flame, zap: Zap, star: Star, calendar: CalendarDays, heart: Heart, infinity: InfinityIcon, trophy: Trophy, crown: Crown, shield: Shield, rocket: Rocket };
 export function Icon({ name, className }: { name: string; className?: string }) { const I = ICONS[name] ?? Star; return <I aria-hidden className={cn('size-5', className)} />; }
 
-export const AVATARS: Record<string, [string, string]> = { fox: ['🦊', 'Cáo'], owl: ['🦉', 'Cú'], tiger: ['🐯', 'Hổ'], panda: ['🐼', 'Gấu trúc'], whale: ['🐳', 'Cá voi'], dragon: ['🐲', 'Rồng'], cat: ['🐱', 'Mèo'], robot: ['🤖', 'Rô-bốt'], lion: ['🦁', 'Sư tử'], wolf: ['🐺', 'Sói'] };
+export const AVATARS: Record<string, [string, string]> = { fox: ['🦊', 'Cáo'], owl: ['🦉', 'Cú'], tiger: ['🐯', 'Hổ'], panda: ['🐼', 'Gấu trúc'], whale: ['🐳', 'Cá voi'], dragon: ['🐲', 'Rồng'], cat: ['🐱', 'Mèo'], robot: ['🤖', 'Rô-bốt'], lion: ['🦁', 'Sư tử'], wolf: ['🐺', 'Sói'], unicorn: ['🦄', 'Kỳ lân'], octopus: ['🐙', 'Bạch tuộc'], eagle: ['🦅', 'Đại bàng'], shark: ['🦈', 'Cá mập'], turtle: ['🐢', 'Rùa'], bee: ['🐝', 'Ong'] };
 export function Avatar({ name, className }: { name: string; className?: string }) {
   return <span aria-hidden className={cn('notch grid size-10 shrink-0 place-items-center bg-linear-to-br from-input to-raised text-xl [--n:8px]', className)}>{(AVATARS[name] ?? AVATARS.fox)![0]}</span>;
 }
@@ -42,5 +43,5 @@ export function Figure({ value }: { value: string }) {
 export function UnlockedList({ items }: { items: Unlocked[] }) {
   if (!items.length) return null;
   return <section className="grid gap-2"><h2 className="text-lg font-semibold">Thành tựu vừa mở</h2><div className="grid gap-2 sm:grid-cols-2">{items.map((u, i) =>
-    <div key={u.code} style={{ animationDelay: `${i * 120 + 200}ms` }} className="sheen relative flex animate-pop items-center gap-3 overflow-hidden rounded-lg border border-gold/45 bg-gold/10 p-3.5"><span className="notch grid size-11 shrink-0 place-items-center bg-gold text-background [--n:8px]"><Icon name={u.icon} className="size-6" /></span><div className="min-w-0 flex-1"><p className="font-semibold">{u.name}</p><p className="text-sm text-muted-foreground">{u.description}</p></div><span className="font-display text-sm font-bold whitespace-nowrap text-warn">+{u.xpReward} XP</span></div>)}</div></section>;
+    <m.div key={u.code} initial={{ opacity: 0, scale: 0.7, rotateX: 60 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} transition={{ type: 'spring', stiffness: 220, damping: 16, delay: 0.25 + i * 0.15 }} className="sheen relative flex items-center gap-3 overflow-hidden rounded-lg border border-gold/45 bg-gold/10 p-3.5"><span className="relative grid size-13 shrink-0 place-items-center"><m.span aria-hidden initial={{ opacity: 0.9, scale: 0.4 }} animate={{ opacity: 0, scale: 2 }} transition={{ duration: 0.8, ease: 'easeOut', delay: 0.4 + i * 0.15 }} className="absolute inset-0 rounded-full border-2 border-gold" /><span className="notch grid size-13 place-items-center bg-linear-to-br from-gold to-[#d98f1c] text-background [--n:10px]"><Icon name={u.icon} className="size-7" /></span></span><div className="min-w-0 flex-1"><p className="font-semibold">{u.name}</p><p className="text-sm text-muted-foreground">{u.description}</p></div><span className="font-display text-sm font-bold whitespace-nowrap text-warn">+{u.xpReward} XP</span></m.div>)}</div></section>;
 }

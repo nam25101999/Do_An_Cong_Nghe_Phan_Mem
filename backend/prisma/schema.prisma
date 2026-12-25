@@ -79,6 +79,7 @@ model User {
   username     String  @unique @db.VarChar(20)
   displayName  String  @db.VarChar(40)
   avatar       String  @default("fox") @db.VarChar(20)
+  frame        String  @default("rank") @db.VarChar(20) // khung avatar, danh sách ở src/players/frames.ts
   passwordHash String
   role         Role    @default(USER)
   banned       Boolean @default(false)
@@ -112,9 +113,25 @@ model User {
   tournaments  TournamentEntry[]
   reports      QuestionReport[]
   adminActions AuditLog[]
+  friendsA     Friendship[]       @relation("friendA")
+  friendsB     Friendship[]       @relation("friendB")
 
   @@index([rating(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+}
+
+// Kết bạn. userAId luôn nhỏ hơn userBId nên mỗi cặp chỉ có một dòng; acceptedAt null là lời mời đang chờ.
+model Friendship {
+  userAId       String    @db.Uuid
+  userBId       String    @db.Uuid
+  requestedById String    @db.Uuid
+  createdAt     DateTime  @default(now())
+  acceptedAt    DateTime?
+  userA         User      @relation("friendA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB         User      @relation("friendB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@id([userAId, userBId])
+  @@index([userBId])
 }
 
 model LoginSession {
@@ -146,6 +163,7 @@ model Question {
   options     String[]
   answerIndex Int
   explanation String       @db.VarChar(600)
+  memorizeMs  Int? // câu trí nhớ: thời gian xem hình trước khi hình bị giấu và đồng hồ bắt đầu chạy
   active      Boolean      @default(true)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt

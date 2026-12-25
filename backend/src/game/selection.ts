@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Difficulty } from '../generated/prisma/client.js';
 
-export interface PoolItem { id: number; difficulty: Difficulty; kind?: string }
+export interface PoolItem { id: number; difficulty: Difficulty; kind?: string; memory?: boolean }
 export type Random = () => number;
 export const LEVELS: Difficulty[] = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const MIX: Difficulty[] = ['EASY', 'EASY', 'EASY', 'MEDIUM', 'MEDIUM', 'MEDIUM', 'HARD', 'HARD', 'HARD', 'EXPERT'];

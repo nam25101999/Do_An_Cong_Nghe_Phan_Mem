@@ -13,8 +13,8 @@ export class QuestionService {
   private active: { until: number; items: Promise<(PoolItem & { slug: string })[]> } | null = null;
   changed() { this.active = null; }
   private async loadActive() {
-    const rows = await this.db.question.findMany({ where: { active: true }, select: { id: true, difficulty: true, text: true, category: { select: { slug: true } } } });
-    return rows.map(({ text, category, ...q }) => ({ ...q, slug: category.slug, kind: kindOf(text) }));
+    const rows = await this.db.question.findMany({ where: { active: true }, select: { id: true, difficulty: true, text: true, memorizeMs: true, category: { select: { slug: true } } } });
+    return rows.map(({ text, category, memorizeMs, ...q }) => ({ ...q, memory: !!memorizeMs, slug: category.slug, kind: kindOf(text) }));
   }
   async pool(categorySlug?: string | null): Promise<PoolItem[]> {
     if (!this.active || this.active.until < Date.now()) {
@@ -28,9 +28,9 @@ export class QuestionService {
     const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 200 * userIds.length, select: { questionId: true } });
     return new Set(rows.map(r => r.questionId));
   }
-  async choose(count: number, o: { categorySlug?: string | null; difficulty?: Difficulty | null; userIds?: string[] } = {}) {
+  async choose(count: number, o: { categorySlug?: string | null; difficulty?: Difficulty | null; userIds?: string[]; noMemory?: boolean } = {}) {
     if (o.categorySlug && !await this.db.category.findUnique({ where: { slug: o.categorySlug } })) throw new NotFoundException('Không có chủ đề này');
-    const ids = pickQuestions(await this.pool(o.categorySlug), count, o.difficulty, o.userIds ? await this.recentIds(o.userIds) : undefined);
+    const ids = pickQuestions((await this.pool(o.categorySlug)).filter(q => !o.noMemory || !q.memory), count, o.difficulty, o.userIds ? await this.recentIds(o.userIds) : undefined);
     if (ids.length < count) throw new ServiceUnavailableException(`Chủ đề này chưa đủ ${count} câu hỏi`);
     return ids;
   }

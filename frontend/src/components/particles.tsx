@@ -1,0 +1,3 @@
+// Hạt sáng trôi rất chậm phía sau nội dung. Chỉ dùng transform và opacity nên trình duyệt không phải vẽ lại trang.
+const DOTS = Array.from({ length: 16 }, (_, i) => ({ left: (i * 37 + 11) % 100, size: 2 + (i % 3), time: 26 + (i * 7) % 22, delay: -((i * 13) % 44), color: ['var(--primary)', 'var(--electric)', 'var(--gold)'][i % 3] }));
+export const Particles = () => <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden motion-reduce:hidden">{DOTS.map((d, i) => <span key={i} className={`absolute -bottom-2 animate-drift rounded-full ${i > 7 ? 'max-md:hidden' : ''}`} style={{ left: `${d.left}%`, width: d.size, height: d.size, background: d.color, animationDuration: `${d.time}s`, animationDelay: `${d.delay}s` }} />)}</div>;

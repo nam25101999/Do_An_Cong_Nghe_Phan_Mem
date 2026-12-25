@@ -1,4 +1,4 @@
-import { audit, expect, login, newPlayer, options, PASSWORD, playMatch, register, test } from './helpers';
+import { address, audit, expect, login, newPlayer, options, PASSWORD, playMatch, register, test } from './helpers';
 
 test('đăng ký, đăng xuất, sai mật khẩu, đăng nhập lại', async ({ page }) => {
   await page.goto('/settings');
@@ -13,6 +13,7 @@ test('đăng ký, đăng xuất, sai mật khẩu, đăng nhập lại', async (
 });
 
 test('chơi đơn đủ 10 câu, tải lại giữa chừng vẫn chơi tiếp, xem kết quả', async ({ page }) => {
+  test.setTimeout(150_000); // câu trí nhớ phải chờ ghi nhớ xong mới trả lời được, tối đa 10 giây mỗi câu
   const problems: string[] = [];
   await register(page);
   await page.goto('/play');
@@ -35,7 +36,8 @@ test('chơi đơn đủ 10 câu, tải lại giữa chừng vẫn chơi tiếp, 
   expect(problems).toEqual([]);
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Ván gần đây' })).toBeVisible();
-  await expect(page.locator('a[href^="/results/"]').first()).toBeVisible();
+  await expect(page.locator('a[href^="/results/"]').first()).toBeVisible(); await page.waitForTimeout(1500);
+  expect(await audit(page, '/dashboard-played')).toEqual([]);
 });
 
 test('ván dở hiện lại ở trang Chơi', async ({ page }) => {
@@ -102,4 +104,28 @@ test('đồng hồ máy người chơi chạy sai thì đếm ngược vẫn the
   const label = await page.getByRole('timer').getAttribute('aria-label'), [, h, m] = label!.match(/(\d+) giờ (\d+) phút/)!;
   const { nextAt } = await (await page.request.get('/api/daily')).json() as { nextAt: string };
   expect(Math.abs((Date.parse(nextAt) - Date.now()) / 60_000 - Number(h) * 60 - Number(m))).toBeLessThan(2);
+});
+test('kết bạn rồi mời đấu', async ({ browser }) => {
+  const a = await (await browser.newContext({ extraHTTPHeaders: address() })).newPage(), b = await (await browser.newContext({ extraHTTPHeaders: address() })).newPage();
+  await register(a, 'Bạn Một'); const other = await register(b, 'Bạn Hai');
+  await a.goto('/friends'); await b.goto('/friends');
+  await a.getByLabel('Thêm bạn bằng tên đăng nhập').fill(other); await a.getByRole('button', { name: 'Mời', exact: true }).click();
+  await b.getByRole('button', { name: 'Chấp nhận' }).click(); // lời mời hiện ra không cần tải lại trang
+  await expect(a.getByRole('button', { name: 'Mời đấu' })).toBeVisible(); await a.waitForTimeout(800);
+  expect(await audit(a, '/friends-full')).toEqual([]);
+  await a.getByRole('button', { name: 'Mời đấu' }).click();
+  await b.getByRole('button', { name: 'Vào phòng' }).click();
+  await Promise.all([a, b].map(p => expect(p).toHaveURL(/arena\/match/)));
+  await Promise.all([a, b].map(p => p.context().close()));
+});
+test('câu trí nhớ: hình hiện trước, biến mất rồi mới có đáp án', async ({ page }) => {
+  await register(page);
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Trí nhớ' }).click(); await page.getByRole('button', { name: 'Dễ', exact: true }).click();
+  await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ghi nhớ hình này' })).toBeVisible(); await expect(page.getByRole('img', { name: /^Hình:/ })).toBeVisible();
+  expect(await audit(page, '/memory', { axe: false })).toEqual([]);
+  await expect(options(page)).toHaveCount(4); await expect(page.getByRole('img', { name: /^Hình:/ })).toHaveCount(0);
+  await options(page).first().click();
+  await expect(page.getByRole('img', { name: /^Hình:/ })).toBeVisible();
 });
