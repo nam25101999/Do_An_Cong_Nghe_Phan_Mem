@@ -1,0 +1,141 @@
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { randomInt, randomUUID } from 'node:crypto';
+import { Db } from '../core/db.service.js';
+import { ProgressService } from '../game/progress.service.js';
+import { QuestionService } from '../game/question.service.js';
+import { eloDelta } from '../game/scoring.js';
+import { publicPlayer } from '../players/player.view.js';
+import { MatchRoom, TIMINGS, type Outcome, type PlayerCard, type RoomHooks, type Timings } from './match-room.js';
+import { Matchmaker } from './matchmaker.js';
+
+export const MATCH_LENGTH = 7;
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ các ký tự dễ nhầm
+export class ArenaError extends Error {}
+
+// Trận đang diễn ra nằm trong bộ nhớ của tiến trình này; kết quả được ghi vào database khi kết thúc.
+@Injectable()
+export class ArenaService implements OnModuleInit, OnModuleDestroy {
+  timings: Timings = TIMINGS;
+  send: (userId: string, event: string, payload: unknown) => void = () => {};
+  isOnline: (userId: string) => boolean = () => true;
+  private readonly log = new Logger('Arena');
+  private readonly queue = new Matchmaker();
+  private readonly rooms = new Map<string, MatchRoom>();
+  private readonly byUser = new Map<string, MatchRoom>();
+  private ticker?: NodeJS.Timeout;
+
+  constructor(private readonly db: Db, private readonly questions: QuestionService, private readonly progress: ProgressService) {}
+  async onModuleInit() {
+    // Máy chủ khởi động lại thì các trận dở dang không thể tiếp tục.
+    await this.db.match.updateMany({ where: { status: { in: ['WAITING', 'ACTIVE'] } }, data: { status: 'CANCELLED', finishedAt: new Date() } });
+    this.ticker = setInterval(() => { this.pair().catch(e => this.log.error(e)); }, 1000);
+  }
+  onModuleDestroy() { clearInterval(this.ticker); for (const r of this.rooms.values()) r.dispose(); }
+
+  private async card(userId: string): Promise<PlayerCard> {
+    const u = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (u.banned) throw new ArenaError('Tài khoản này đang bị khóa');
+    return { userId, ...publicPlayer(u) };
+  }
+  private assertFree(userId: string) { if (this.byUser.has(userId)) throw new ArenaError('Bạn đang ở trong một trận hoặc một phòng khác'); }
+
+  async joinQueue(userId: string) {
+    this.assertFree(userId);
+    const { rating } = await this.card(userId);
+    this.assertFree(userId);
+    this.queue.add(userId, rating);
+    this.sync(userId);
+  }
+  leaveQueue(userId: string) { this.queue.remove(userId); this.sync(userId); }
+  private async pair() {
+    for (const [a, b] of this.queue.takePairs()) {
+      const ready = [a, b].filter(w => this.isOnline(w.userId) && !this.byUser.has(w.userId));
+      if (ready.length < 2) { for (const w of ready) this.queue.add(w.userId, w.rating, w.since); continue; }
+      const room = this.open('RANKED', null);
+      // Giữ chỗ ngay để không ai vào được phòng khác trong lúc đọc dữ liệu.
+      this.byUser.set(a.userId, room); this.byUser.set(b.userId, room);
+      try { const cards = [await this.card(a.userId), await this.card(b.userId)]; for (const c of cards) room.join(c); }
+      catch (e) { this.log.error(e); this.close(room); for (const w of [a, b]) this.sync(w.userId); }
+      for (const w of [a, b]) if (!this.isOnline(w.userId)) room.disconnect(w.userId);
+    }
+  }
+  async createRoom(userId: string) {
+    this.assertFree(userId); this.queue.remove(userId);
+    const card = await this.card(userId);
+    this.assertFree(userId);
+    let code: string;
+    do code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join(''); while ([...this.rooms.values()].some(r => r.code === code));
+    const room = this.open('PRIVATE', code);
+    this.byUser.set(userId, room);
+    room.join(card);
+    return { code };
+  }
+  async joinRoom(userId: string, code: string) {
+    const card = await this.card(userId), room = [...this.rooms.values()].find(r => r.code === code.trim().toUpperCase());
+    if (!room || room.over) throw new ArenaError('Không tìm thấy phòng này, bạn kiểm tra lại mã nhé');
+    if (this.byUser.get(userId) === room) return this.sync(userId);
+    this.assertFree(userId);
+    if (room.phase !== 'waiting' || room.players.size >= 2) throw new ArenaError('Phòng này đã đủ người');
+    this.queue.remove(userId);
+    this.byUser.set(userId, room);
+    room.join(card);
+  }
+  private open(type: 'RANKED' | 'PRIVATE', code: string | null) {
+    const room = new MatchRoom(randomUUID(), type, code, this.hooks, this.timings);
+    this.rooms.set(room.id, room);
+    return room;
+  }
+  private close(room: MatchRoom) {
+    room.dispose();
+    this.rooms.delete(room.id);
+    for (const [userId, r] of this.byUser) if (r === room) this.byUser.delete(userId);
+  }
+
+  answer(userId: string, index: number, choice: number) {
+    if (!this.byUser.get(userId)?.answer(userId, index, choice)) throw new ArenaError('Câu này đã đóng');
+  }
+  leaveRoom(userId: string) { this.byUser.get(userId)?.leave(userId); }
+  connected(userId: string) { this.byUser.get(userId)?.reconnect(userId); this.sync(userId); }
+  disconnected(userId: string) { this.queue.remove(userId); this.byUser.get(userId)?.disconnect(userId); }
+
+  sync(userId: string) {
+    const room = this.byUser.get(userId), waiting = this.queue.get(userId);
+    this.send(userId, 'arena:state', {
+      searching: waiting ? { waitedMs: Date.now() - waiting.since, players: this.queue.size } : null,
+      match: room?.players.has(userId) ? room.viewFor(userId) : null,
+    });
+  }
+
+  private readonly hooks: RoomHooks = {
+    changed: room => { for (const id of room.players.keys()) this.send(id, 'arena:state', { searching: null, match: room.viewFor(id) }); },
+    closed: room => {
+      this.close(room);
+      // Trận hủy giữa chừng không tính điểm; đóng luôn bản ghi nếu đã tạo.
+      if (room.phase === 'cancelled') this.db.match.updateMany({ where: { id: room.id, status: 'ACTIVE' }, data: { status: 'CANCELLED', finishedAt: new Date() } }).catch(e => this.log.error(e));
+    },
+    start: async room => {
+      const ids = await this.questions.choose(MATCH_LENGTH, { userIds: [...room.players.keys()] });
+      await this.db.match.create({ data: { id: room.id, type: room.type, status: 'ACTIVE', code: room.code, questionIds: ids,
+        participants: { create: [...room.players.values()].map(p => ({ userId: p.card.userId, ratingBefore: p.card.rating })) } } });
+      return this.questions.getMany(ids);
+    },
+    finish: (room, o) => this.save(room, o),
+  };
+  private async save(room: MatchRoom, { results, forfeitedBy }: Outcome) {
+    const at = new Date(), players = [...room.players.values()].sort((a, b) => (a.card.userId < b.card.userId ? -1 : 1)); // khóa theo thứ tự cố định để hai trận không chờ nhau
+    await this.db.$transaction(async tx => {
+      const claimed = await tx.match.updateMany({ where: { id: room.id, status: 'ACTIVE' }, data: { status: 'FINISHED', finishedAt: at } });
+      if (!claimed.count) throw new Error('Trận đấu đã được đóng trước đó');
+      await tx.gameAnswer.createMany({ data: players.flatMap(p => p.answers.map((a, orderIndex) => ({ ...a, orderIndex, userId: p.card.userId, matchId: room.id, questionId: room.questions[orderIndex]!.id }))) });
+      for (const p of players) {
+        const id = p.card.userId, result = results.get(id)!, rival = players.find(x => x !== p)!;
+        const ratingDelta = room.type === 'RANKED' ? eloDelta(p.card.rating, rival.card.rating, result) : 0;
+        // Bỏ cuộc thì không được cộng điểm hay XP.
+        const quit = forfeitedBy === id, score = quit ? 0 : p.score;
+        const { xp } = await this.progress.record(tx, id, { mode: room.type, score, correct: quit ? 0 : p.correct, total: p.answers.length, maxCombo: p.maxCombo, at, result, ratingDelta });
+        await tx.matchParticipant.update({ where: { matchId_userId: { matchId: room.id, userId: id } }, data: {
+          score: p.score, correctCount: p.correct, maxCombo: p.maxCombo, result, forfeited: quit, ratingAfter: Math.max(0, p.card.rating + ratingDelta), xpEarned: xp } });
+      }
+    });
+  }
+}

@@ -1,7 +1,7 @@
 generator client {
-  provider            = "prisma-client"
-  output              = "../src/generated/prisma"
-  moduleFormat        = "esm"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
   importFileExtension = "js"
 }
 
@@ -9,37 +9,241 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique
-  name         String
-  passwordHash String    @map("password_hash")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  sessions     Session[]
-  designs      Design[]
-
-  @@map("users")
+enum Role {
+  USER
+  ADMIN
 }
 
-model Session {
-  tokenHash String   @id @map("token_hash")
-  userId    String   @map("user_id") @db.Uuid
-  expiresAt DateTime @map("expires_at")
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  EXPERT
+}
+
+enum GameMode {
+  SOLO
+  DAILY
+  ENDLESS
+}
+
+enum SessionStatus {
+  ACTIVE
+  FINISHED
+  ABANDONED
+}
+
+enum MatchType {
+  RANKED
+  PRIVATE
+}
+
+enum MatchStatus {
+  WAITING
+  ACTIVE
+  FINISHED
+  CANCELLED
+}
+
+enum MatchResult {
+  WIN
+  LOSE
+  DRAW
+}
+
+model User {
+  id           String  @id @default(uuid()) @db.Uuid
+  email        String  @unique @db.VarChar(254)
+  username     String  @unique @db.VarChar(20)
+  displayName  String  @db.VarChar(40)
+  avatar       String  @default("fox") @db.VarChar(20)
+  passwordHash String
+  role         Role    @default(USER)
+  banned       Boolean @default(false)
+
+  // Số liệu cộng dồn, chỉ máy chủ được ghi.
+  xp             Int     @default(0)
+  rating         Int     @default(1000)
+  gamesPlayed    Int     @default(0)
+  correctAnswers Int     @default(0)
+  totalAnswers   Int     @default(0)
+  bestCombo      Int     @default(0)
+  bestEndless    Int     @default(0)
+  perfectGames   Int     @default(0)
+  dailyCompleted Int     @default(0)
+  wins           Int     @default(0)
+  losses         Int     @default(0)
+  draws          Int     @default(0)
+  streak         Int     @default(0)
+  longestStreak  Int     @default(0)
+  lastPlayedDay  String? @db.VarChar(10)
+
+  createdAt    DateTime           @default(now())
+  logins       LoginSession[]
+  games        GameSession[]
+  answers      GameAnswer[]
+  matches      MatchParticipant[]
+  rankings     Ranking[]
+  achievements UserAchievement[]
+}
+
+model LoginSession {
+  tokenHash String   @id @db.Char(64)
+  userId    String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@map("sessions")
+  @@index([expiresAt])
 }
 
-model Design {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  name      String
-  plan      Json
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+model Category {
+  id          Int        @id @default(autoincrement())
+  slug        String     @unique @db.VarChar(30)
+  name        String     @db.VarChar(50)
+  description String     @default("") @db.VarChar(200)
+  icon        String     @default("brain") @db.VarChar(20)
+  questions   Question[]
+}
 
-  @@index([userId, updatedAt])
-  @@map("designs")
+model Question {
+  id          Int          @id @default(autoincrement())
+  categoryId  Int
+  difficulty  Difficulty
+  text        String       @db.VarChar(500)
+  figure      String?      @db.VarChar(300) // lưới hình: ô cách nhau bằng dấu cách, hàng cách nhau bằng "/"
+  options     String[]
+  answerIndex Int
+  explanation String       @db.VarChar(600)
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  answers     GameAnswer[]
+
+  @@unique([categoryId, text])
+  @@index([active, difficulty, categoryId])
+}
+
+model DailyChallenge {
+  day         String        @id @db.VarChar(10) // YYYY-MM-DD theo giờ Việt Nam
+  questionIds Int[]
+  createdAt   DateTime      @default(now())
+  sessions    GameSession[]
+}
+
+model GameSession {
+  id                String          @id @default(uuid()) @db.Uuid
+  userId            String          @db.Uuid
+  mode              GameMode
+  status            SessionStatus   @default(ACTIVE)
+  difficulty        Difficulty?
+  categorySlug      String?         @db.VarChar(30)
+  day               String?         @db.VarChar(10)
+  questionIds       Int[]
+  currentIndex      Int             @default(0)
+  questionStartedAt DateTime? // null: đang xem giải thích, chờ sang câu sau
+  lives             Int             @default(0)
+  score             Int             @default(0)
+  correctCount      Int             @default(0)
+  combo             Int             @default(0)
+  maxCombo          Int             @default(0)
+  xpEarned          Int             @default(0)
+  createdAt         DateTime        @default(now())
+  finishedAt        DateTime?
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  daily             DailyChallenge? @relation(fields: [day], references: [day])
+  answers           GameAnswer[]
+
+  @@unique([userId, day]) // mỗi người chơi thử thách ngày đúng một lần
+  @@index([userId, status])
+  @@index([finishedAt])
+}
+
+model GameAnswer {
+  id         Int          @id @default(autoincrement())
+  userId     String       @db.Uuid
+  sessionId  String?      @db.Uuid
+  matchId    String?      @db.Uuid
+  orderIndex Int
+  questionId Int
+  choice     Int? // chỉ số đáp án gốc; null là hết giờ
+  correct    Boolean
+  points     Int
+  timeMs     Int
+  createdAt  DateTime     @default(now())
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session    GameSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  match      Match?       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  question   Question     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, orderIndex])
+  @@unique([matchId, userId, orderIndex])
+  @@index([questionId])
+}
+
+model Match {
+  id           String             @id @default(uuid()) @db.Uuid
+  type         MatchType
+  status       MatchStatus        @default(WAITING)
+  code         String?            @db.VarChar(6)
+  questionIds  Int[]
+  createdAt    DateTime           @default(now())
+  finishedAt   DateTime?
+  participants MatchParticipant[]
+  answers      GameAnswer[]
+
+  @@index([status])
+}
+
+model MatchParticipant {
+  matchId      String       @db.Uuid
+  userId       String       @db.Uuid
+  score        Int          @default(0)
+  correctCount Int          @default(0)
+  maxCombo     Int          @default(0)
+  result       MatchResult?
+  forfeited    Boolean      @default(false)
+  ratingBefore Int
+  ratingAfter  Int?
+  xpEarned     Int          @default(0)
+  match        Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, userId])
+  @@index([userId])
+}
+
+// period: "ALL" cho toàn thời gian, "2026-W52" cho từng tuần.
+model Ranking {
+  userId String @db.Uuid
+  period String @db.VarChar(8)
+  score  Int    @default(0)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, period])
+  @@index([period, score(sort: Desc)])
+}
+
+model Achievement {
+  code        String            @id @db.VarChar(30)
+  name        String            @db.VarChar(50)
+  description String            @db.VarChar(200)
+  icon        String            @db.VarChar(20)
+  metric      String            @db.VarChar(20)
+  threshold   Int
+  xpReward    Int               @default(0)
+  sortOrder   Int               @default(0)
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  userId     String      @db.Uuid
+  code       String      @db.VarChar(30)
+  unlockedAt DateTime    @default(now())
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [code], references: [code], onDelete: Cascade)
+
+  @@id([userId, code])
 }
