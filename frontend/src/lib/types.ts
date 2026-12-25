@@ -1,3 +1,5 @@
+import { serverNow } from './clock';
+
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 export type Result = 'WIN' | 'LOSE' | 'DRAW';
 export interface Player { username: string; displayName: string; avatar: string; level: number; rating: number; tier: string }
@@ -51,6 +53,6 @@ export const TOURNAMENT_STATUS: Record<TournamentStatus, { label: string; classN
 export const REASON = { WRONG_ANSWER: 'Đáp án sai', UNCLEAR: 'Đề khó hiểu', TYPO: 'Lỗi chính tả', OFFENSIVE: 'Nội dung không phù hợp' } as const;
 export const seasonName = (key: string) => `Mùa tháng ${Number(key.slice(6))}/${key.slice(1, 5)}`;
 export function timeLeft(iso: string) {
-  const m = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  const m = Math.max(0, Math.ceil((Date.parse(iso) - serverNow()) / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
   return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m % 60} phút` : `${m} phút`;
 }

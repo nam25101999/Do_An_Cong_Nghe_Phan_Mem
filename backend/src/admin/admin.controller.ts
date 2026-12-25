@@ -129,17 +129,24 @@ export class AdminController {
     return rows.map(({ _count, ...c }) => ({ ...c, questions: _count.questions }));
   }
   @Post('categories')
-  createCategory(@Body(new Zod(categoryBody)) data: z.output<typeof categoryBody>) {
+  async createCategory(@Me() me: User, @Body(new Zod(categoryBody)) data: z.output<typeof categoryBody>) {
     const slug = slugify(data.name);
     if (!slug) throw new BadRequestException('Tên chủ đề cần có chữ hoặc số');
-    return this.db.category.create({ data: { ...data, slug } }).catch(duplicate('Đã có chủ đề trùng tên'));
+    const c = await this.db.category.create({ data: { ...data, slug } }).catch(duplicate('Đã có chủ đề trùng tên'));
+    await this.audit.log(me, `Thêm chủ đề “${c.name}”`);
+    return c;
   }
   @Put('categories/:id')
-  updateCategory(@Param('id', ParseIntPipe) id: number, @Body(new Zod(categoryBody)) data: z.output<typeof categoryBody>) { return this.db.category.update({ where: { id }, data }).catch(duplicate('Đã có chủ đề trùng tên')); }
+  async updateCategory(@Me() me: User, @Param('id', ParseIntPipe) id: number, @Body(new Zod(categoryBody)) data: z.output<typeof categoryBody>) {
+    const c = await this.db.category.update({ where: { id }, data }).catch(duplicate('Đã có chủ đề trùng tên'));
+    await this.audit.log(me, `Sửa chủ đề “${c.name}”`);
+    return c;
+  }
   @Delete('categories/:id')
-  async deleteCategory(@Param('id', ParseIntPipe) id: number) {
+  async deleteCategory(@Me() me: User, @Param('id', ParseIntPipe) id: number) {
     if (await this.db.question.count({ where: { categoryId: id } })) throw new ConflictException('Chủ đề này còn câu hỏi, hãy chuyển hoặc xóa câu hỏi trước');
-    await this.db.category.delete({ where: { id } }).catch(duplicate(''));
+    const c = await this.db.category.delete({ where: { id } }).catch(duplicate(''));
+    await this.audit.log(me, `Xóa chủ đề “${c.name}”`);
     return { ok: true };
   }
 }

@@ -11,6 +11,10 @@
 
 - Trang đấu trường bị sập khi vào trận giải đấu hoặc trận với máy, do các trận này không có mã phòng.
 - Trang tổng quan và trang quản trị tràn ngang trên điện thoại.
+- Mở ván sinh tồn hoặc thử thách ngày rồi dừng ngay vẫn được tính ván, giữ chuỗi ngày và nhận thưởng nhiệm vụ.
+- Thử thách ngày bỏ dở qua nửa đêm bị mất điểm.
+- Đồng hồ đếm ngược chạy theo giờ máy người chơi và có thể kẹt ở 0.
+- Nhật ký quản trị thiếu thao tác với chủ đề.
 - Trận xếp hạng lưu đúng lúc chốt mùa giải bị ghi đè điểm hạng.
 - Tab Hệ thống tràn ngang trên điện thoại khi nhật ký có chuỗi dài.
 - Máy luyện tập suy nghĩ tới hơn 20 giây dù người chơi đã trả lời xong.

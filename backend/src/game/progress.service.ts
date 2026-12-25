@@ -18,13 +18,14 @@ export class ProgressService {
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
     const u = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const xp = xpForGame(g), today = dayKey(g.at), solo = g.mode === 'SOLO' || g.mode === 'DAILY';
-    const streak = u.lastPlayedDay === today ? u.streak : u.lastPlayedDay === previousDay(today) ? u.streak + 1 : 1;
+    // Ván được chốt muộn cho một ngày đã qua thì không kéo lùi chuỗi ngày hiện tại.
+    const late = !!u.lastPlayedDay && u.lastPlayedDay > today, streak = late || u.lastPlayedDay === today ? u.streak : u.lastPlayedDay === previousDay(today) ? u.streak + 1 : 1;
     const user = await tx.user.update({ where: { id: userId }, data: {
       xp: { increment: xp }, gamesPlayed: { increment: 1 }, correctAnswers: { increment: g.correct }, totalAnswers: { increment: g.total },
-      bestCombo: Math.max(u.bestCombo, g.maxCombo), streak, longestStreak: Math.max(u.longestStreak, streak), lastPlayedDay: today,
+      bestCombo: Math.max(u.bestCombo, g.maxCombo), streak, longestStreak: Math.max(u.longestStreak, streak), lastPlayedDay: late ? u.lastPlayedDay : today,
       ...(g.mode === 'ENDLESS' && { bestEndless: Math.max(u.bestEndless, g.correct) }),
       ...(solo && g.total > 0 && g.correct === g.total && { perfectGames: { increment: 1 } }),
-      ...(g.mode === 'DAILY' && { dailyCompleted: { increment: 1 } }),
+      ...(g.mode === 'DAILY' && g.correct > 0 && { dailyCompleted: { increment: 1 } }),
       ...(g.mode === 'RANKED' && g.result && { [{ WIN: 'wins', LOSE: 'losses', DRAW: 'draws' }[g.result]]: { increment: 1 }, rating: Math.max(0, u.rating + (g.ratingDelta ?? 0)) }),
     } });
     // Phòng riêng và trận với máy không tính bảng xếp hạng, tránh tự cày điểm.

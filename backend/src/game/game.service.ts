@@ -48,8 +48,17 @@ export class GameService {
     await this.db.dailyChallenge.createMany({ data: [{ day, questionIds }], skipDuplicates: true });
     return this.db.dailyChallenge.findUniqueOrThrow({ where: { day } });
   }
+  // Thử thách của ngày trước mà bỏ dở: chốt số điểm đang có, tính vào ngày đã chơi. Chừa 30 phút cho người chơi vắt qua nửa đêm.
+  private async closeOldDaily(userId: string, now: Date) {
+    const old = await this.db.gameSession.findMany({ where: { userId, status: 'ACTIVE', mode: 'DAILY', day: { not: dayKey(now) }, createdAt: { lt: new Date(now.getTime() - 30 * 60_000) } }, select: { id: true, createdAt: true } });
+    for (const s of old) {
+      const last = await this.db.gameAnswer.findFirst({ where: { sessionId: s.id }, orderBy: { orderIndex: 'desc' }, select: { createdAt: true } });
+      await this.close(s.id, last ? 'FINISHED' : 'ABANDONED', last?.createdAt ?? s.createdAt);
+    }
+  }
   async dailyInfo(userId: string) {
     const now = new Date(), { day } = await this.today(now);
+    await this.closeOldDaily(userId, now);
     const [mine, top, players] = await Promise.all([
       this.db.gameSession.findUnique({ where: { userId_day: { userId, day } } }),
       this.db.gameSession.findMany({ where: { day, status: 'FINISHED', user: { banned: false } }, orderBy: [{ score: 'desc' }, { finishedAt: 'asc' }], take: 10, include: { user: true } }),
@@ -120,17 +129,20 @@ export class GameService {
     await this.db.gameSession.updateMany({ where: { id, status: 'ACTIVE', currentIndex: s.currentIndex, questionStartedAt: null }, data: { questionIds, currentIndex: index, questionStartedAt: new Date() } });
     return this.state(userId, id);
   }
+  private close(id: string, status: 'ABANDONED' | 'FINISHED', at: Date) {
+    return this.db.$transaction(async tx => {
+      const claimed = await tx.gameSession.updateMany({ where: { id, status: 'ACTIVE' }, data: { status, questionStartedAt: null } });
+      const fresh = await tx.gameSession.findUniqueOrThrow({ where: { id } });
+      return claimed.count && status === 'FINISHED' ? this.finish(tx, fresh, at) : fresh;
+    });
+  }
   // Chơi đơn: bỏ ván, không tính điểm. Sinh tồn và thử thách ngày: chốt điểm hiện có.
+  // Lượt sinh tồn chưa trả lời câu nào thì coi như bỏ, để không mở rồi dừng liên tục mà vẫn được tính ván.
   async quit(userId: string, id: string) {
     const s = await this.own(userId, id);
     if (s.status !== 'ACTIVE') return this.view(s);
-    const updated = await this.db.$transaction(async tx => {
-      const status = s.mode === 'SOLO' ? 'ABANDONED' as const : 'FINISHED' as const;
-      const claimed = await tx.gameSession.updateMany({ where: { id, status: 'ACTIVE' }, data: { status, questionStartedAt: null } });
-      const fresh = await tx.gameSession.findUniqueOrThrow({ where: { id } });
-      return claimed.count && status === 'FINISHED' ? this.finish(tx, fresh, new Date()) : fresh;
-    });
-    return this.view(updated);
+    const drop = s.mode === 'SOLO' || (s.mode === 'ENDLESS' && !await this.db.gameAnswer.count({ where: { sessionId: id } }));
+    return this.view(await this.close(id, drop ? 'ABANDONED' : 'FINISHED', new Date()));
   }
 
   private async view(s: GameSession) {

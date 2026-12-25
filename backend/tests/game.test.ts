@@ -133,6 +133,25 @@ test('bỏ ván đơn không được điểm, chuỗi ngày tính đúng', asyn
     u = await t.db.user.findUniqueOrThrow({ where: { id: p.id } }); assert.equal(u.streak, want);
   }
 });
+test('mở ván rồi dừng ngay không được tính ván, chuỗi ngày hay nhiệm vụ', async () => {
+  const p = await t.player('bo_ngay'), me = () => t.db.user.findUniqueOrThrow({ where: { id: p.id } });
+  const run = (await p.post('/games', { mode: 'ENDLESS' })).body; assert.equal((await p.post(`/games/${run.id}/quit`)).body.status, 'ABANDONED');
+  await p.post('/games', { mode: 'ENDLESS' }); await p.post('/games', { mode: 'ENDLESS' });
+  let u = await me(); assert.deepEqual([u.gamesPlayed, u.streak], [0, 0]);
+  const day = (await p.post('/games', { mode: 'DAILY' })).body; await p.post(`/games/${day.id}/quit`);
+  u = await me(); assert.equal(u.dailyCompleted, 0); assert.equal(await t.db.missionProgress.count({ where: { userId: p.id } }), 0);
+  assert.equal((await p.post('/games', { mode: 'DAILY' })).status, 409, 'lượt trong ngày vẫn mất');
+});
+test('thử thách ngày bỏ dở được chốt điểm vào đúng ngày đã chơi', async () => {
+  const { dayKey, previousDay } = await import('../src/core/time.js'), p = await t.player('ngay_do'), today = dayKey(new Date()), yesterday = previousDay(today), at = new Date(Date.now() - 86_400_000);
+  const s = (await p.post('/games', { mode: 'DAILY' })).body; await p.post(`/games/${s.id}/answer`, { index: 0, choice: await t.pick(s.question) });
+  const { questionIds } = await t.db.dailyChallenge.findUniqueOrThrow({ where: { day: today } }); await t.db.dailyChallenge.createMany({ data: [{ day: yesterday, questionIds }], skipDuplicates: true });
+  await t.db.gameSession.update({ where: { id: s.id }, data: { day: yesterday, createdAt: at } }); await t.db.gameAnswer.updateMany({ where: { sessionId: s.id }, data: { createdAt: at } });
+  await t.db.user.update({ where: { id: p.id }, data: { lastPlayedDay: today, streak: 4 } });
+  const infos = await Promise.all([p.get('/daily'), p.get('/daily')]); assert.deepEqual(infos.map(r => r.body.mine), [null, null]);
+  const old = await t.db.gameSession.findUniqueOrThrow({ where: { id: s.id } }), u = await t.db.user.findUniqueOrThrow({ where: { id: p.id } });
+  assert.deepEqual([old.status, old.finishedAt?.getTime(), u.gamesPlayed, u.dailyCompleted, u.streak, u.lastPlayedDay], ['FINISHED', at.getTime(), 1, 1, 4, today]); assert.ok(old.score > 0 && u.xp > 0);
+});
 test('nhiệm vụ: đủ tiến độ mới nhận thưởng, chỉ nhận một lần', async () => {
   const p = await t.player('nhiem_vu'), now = new Date(), [daily] = missionsFor(now), m = daily!.missions[0]!;
   assert.equal((await p.get('/missions')).body.length, 2);
@@ -193,6 +212,7 @@ test('quản trị: câu hỏi, chủ đề, người chơi, thống kê', async
   assert.equal((await admin.call('DELETE', `/admin/categories/${cat.body.id}`)).status, 409);
   assert.equal((await admin.call('DELETE', `/admin/questions/${made.body.id}`)).body.hidden, false);
   assert.equal((await admin.call('DELETE', `/admin/categories/${cat.body.id}`)).status, 200);
+  assert.deepEqual((await t.db.auditLog.findMany({ where: { adminId: admin.id, action: { contains: 'chủ đề' } }, orderBy: { id: 'asc' } })).map(x => x.action), ['Thêm chủ đề “Đố vui dân gian”', 'Xóa chủ đề “Đố vui dân gian”']);
   const used = await t.db.gameAnswer.findFirstOrThrow();
   assert.equal((await admin.call('DELETE', `/admin/questions/${used.questionId}`)).body.hidden, true, 'câu đã dùng chỉ bị ẩn');
   assert.equal((await admin.call('PATCH', `/admin/users/${admin.id}`, { banned: true })).status, 409);

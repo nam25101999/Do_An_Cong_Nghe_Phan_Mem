@@ -42,6 +42,7 @@ test('ván dở hiện lại ở trang Chơi', async ({ page }) => {
   await register(page);
   await page.goto('/play');
   await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click();
+  await expect(page).toHaveURL(/\/game\//); // trang Chơi cũng có các nút chọn, nên phải chờ vào hẳn ván
   await expect(options(page).first()).toBeVisible();
   await page.goto('/play');
   await page.getByRole('link', { name: 'Chơi tiếp' }).click();
@@ -93,4 +94,12 @@ test('xóa tài khoản: sai mật khẩu thì giữ, đúng thì mất quyền 
   await expect(page).toHaveURL(/\/(login.*)?$/);
   await login(page, `${username}@test.local`);
   await expect(page.locator('#form-error')).toBeVisible();
+});
+test('đồng hồ máy người chơi chạy sai thì đếm ngược vẫn theo giờ máy chủ', async ({ page }) => {
+  await register(page);
+  await page.clock.setFixedTime(Date.now() + 5 * 3_600_000);
+  await page.goto('/daily');
+  const label = await page.getByRole('timer').getAttribute('aria-label'), [, h, m] = label!.match(/(\d+) giờ (\d+) phút/)!;
+  const { nextAt } = await (await page.request.get('/api/daily')).json() as { nextAt: string };
+  expect(Math.abs((Date.parse(nextAt) - Date.now()) / 60_000 - Number(h) * 60 - Number(m))).toBeLessThan(2);
 });

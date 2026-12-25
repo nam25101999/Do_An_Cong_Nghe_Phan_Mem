@@ -42,7 +42,7 @@ export function missionGain(m: Mission, g: FinishedGame): number {
     case 'combo': return g.maxCombo;
     case 'win': return g.mode === 'RANKED' && g.result === 'WIN' ? 1 : 0;
     case 'match': return match && g.correct > 0 ? 1 : 0;
-    case 'daily': return g.mode === 'DAILY' ? 1 : 0;
+    case 'daily': return g.mode === 'DAILY' && g.correct > 0 ? 1 : 0;
     case 'endless': return g.mode === 'ENDLESS' ? g.correct : 0;
   }
 }
