@@ -63,6 +63,10 @@ test('hai người đấu phòng riêng tới hết trận', async ({ browser })
   await expect(a.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
   await expect(b.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
   expect([await title(a), await title(b)].sort().join()).toMatch(/^(Chiến thắng!,Thua trận|Hòa,Hòa)$/);
+  await a.getByRole('button', { name: 'Đấu lại' }).click();
+  await expect(a.getByRole('button', { name: 'Đang chờ Bên Đỏ' })).toBeDisabled();
+  await b.getByRole('button', { name: 'Bên Xanh mời đấu lại, vào luôn' }).click();
+  await Promise.all([a, b].map(p => expect(p).toHaveURL(/arena\/match/)));
 });
 
 test('đấu tập với máy, không đổi điểm hạng', async ({ page }) => {
@@ -73,6 +77,8 @@ test('đấu tập với máy, không đổi điểm hạng', async ({ page }) =
   await playMatch(page);
   await expect(page.getByText('Trận với máy không đổi điểm hạng')).toBeVisible();
   await expect(page.getByText('điểm hạng', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Đấu lại với máy' }).click();
+  await expect(page).toHaveURL(/arena\/match/);
 });
 
 test('xóa tài khoản: sai mật khẩu thì giữ, đúng thì mất quyền đăng nhập', async ({ page }) => {

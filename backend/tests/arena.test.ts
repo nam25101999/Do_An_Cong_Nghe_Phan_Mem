@@ -69,6 +69,21 @@ test('phòng riêng bằng mã: vào phòng, chặn người thứ ba, hòa, kh�
   assert.equal((await a.emit('room:create')).ok, true, 'xong trận thì tạo được phòng mới');
   await a.emit('room:leave'); await a.until(s => s.match?.phase === 'cancelled');
 });
+test('đấu lại: phải cả hai đồng ý, người ngoài không chen vào được', async () => {
+  const [a, b, c] = [await gamer('lai_a'), await gamer('lai_b'), await gamer('lai_c')], offers: any[] = [];
+  b.socket.on('arena:rematch', o => offers.push(o));
+  await b.emit('room:join', { code: (await a.emit('room:create')).data.code });
+  const [m] = await Promise.all([autoplay(a, true), autoplay(b, false)]), body = { matchId: m.id };
+  assert.equal((await c.emit('match:rematch', body)).ok, false); assert.equal((await a.emit('match:rematch', { matchId: 'x' })).ok, false);
+  assert.equal((await a.emit('match:rematch', body)).ok, true); assert.equal((await a.emit('match:rematch', body)).ok, true);
+  assert.ok(offers.length >= 1); assert.deepEqual([offers[0].matchId, a.state.match?.phase], [m.id, 'ended'], 'một người bấm thì chưa vào trận');
+  assert.equal((await b.emit('match:rematch', body)).ok, true);
+  const again = (await a.until(s => s.match?.phase === 'question')).match; assert.notEqual(again.id, m.id); assert.equal((await b.until(s => s.match?.id === again.id)).match.type, 'PRIVATE');
+  assert.equal((await b.emit('match:rematch', body)).ok, false, 'mỗi trận chỉ đấu lại một lần từ lời mời đó');
+  await a.emit('room:leave'); await b.until(s => s.match?.phase === 'ended');
+  a.socket.disconnect(); await new Promise(r => setTimeout(r, 50));
+  assert.equal((await b.emit('match:rematch', { matchId: again.id })).error, 'Đối thủ đã rời đi');
+});
 test('trả lời sai luật bị từ chối, hết giờ thì trận tự đi tiếp', async () => {
   const [a, b] = [await gamer('gio_a'), await gamer('gio_b')];
   t.app.get(ArenaService).timings = { countdownMs: 50, revealMs: 60, reconnectMs: 400, waitingMs: 60_000, questionMs: 200 };

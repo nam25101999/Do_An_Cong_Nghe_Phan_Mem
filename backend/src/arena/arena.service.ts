@@ -13,6 +13,7 @@ import { Matchmaker } from './matchmaker.js';
 
 export const MATCH_LENGTH = 7;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ các ký tự dễ nhầm
+const REMATCH_MS = 2 * 60_000, ASK_MS = 30_000; // thời gian còn mời đấu lại được, và thời hạn của một lời mời
 export class ArenaError extends Error {}
 
 // Trận đang diễn ra nằm trong bộ nhớ của tiến trình này; kết quả được ghi vào database khi kết thúc.
@@ -29,6 +30,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   private readonly rooms = new Map<string, MatchRoom>();
   private readonly byUser = new Map<string, MatchRoom>();
   private readonly bots = new Map<string, { userId: string; level: BotLevel; asked: number; choice: number }>(); // theo mã phòng
+  private readonly rematches = new Map<string, { users: string[]; asked: Map<string, number>; timer: NodeJS.Timeout }>(); // theo mã trận phòng riêng vừa xong
   private ticker?: NodeJS.Timeout;
 
   constructor(private readonly db: Db, private readonly questions: QuestionService, private readonly progress: ProgressService) {}
@@ -37,7 +39,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     await this.db.match.updateMany({ where: { status: { in: ['WAITING', 'ACTIVE'] } }, data: { status: 'CANCELLED', finishedAt: new Date() } });
     this.ticker = setInterval(() => { this.pair().catch(e => this.log.error(e)); }, 1000);
   }
-  onModuleDestroy() { clearInterval(this.ticker); for (const r of this.rooms.values()) r.dispose(); }
+  onModuleDestroy() { clearInterval(this.ticker); for (const r of this.rematches.values()) clearTimeout(r.timer); for (const r of this.rooms.values()) r.dispose(); }
 
   private async card(userId: string, allowBanned = false): Promise<PlayerCard> {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
@@ -86,6 +88,25 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     this.queue.remove(userId);
     this.byUser.set(userId, room);
     room.join(card);
+  }
+  // Đấu lại sau trận phòng riêng: người đầu bấm là lời mời, người kia cũng bấm thì vào trận mới.
+  async rematch(userId: string, matchId: string) {
+    const r = this.rematches.get(matchId), rivalId = r?.users.find(id => id !== userId);
+    if (!r || !rivalId || !r.users.includes(userId)) throw new ArenaError('Lời mời đã hết hạn, bạn tạo phòng mới nhé');
+    this.assertFree(userId);
+    if (!this.isOnline(rivalId)) throw new ArenaError('Đối thủ đã rời đi');
+    if (this.byUser.has(rivalId)) throw new ArenaError('Đối thủ đang ở một trận khác');
+    if (Date.now() - (r.asked.get(rivalId) ?? 0) > ASK_MS) {
+      r.asked.set(userId, Date.now());
+      this.send(rivalId, 'arena:rematch', { matchId, from: (await this.card(userId)).displayName });
+      return;
+    }
+    clearTimeout(r.timer); this.rematches.delete(matchId);
+    const room = this.open('PRIVATE', null);
+    for (const id of r.users) { this.queue.remove(id); this.byUser.set(id, room); }
+    try { const cards = [await this.card(rivalId), await this.card(userId)]; for (const c of cards) room.join(c); }
+    catch (e) { this.close(room); for (const id of r.users) this.sync(id); throw e; }
+    for (const id of r.users) if (!this.isOnline(id)) room.disconnect(id);
   }
   // Luyện tập với máy: đối thủ được ghi rõ là máy, không tính điểm hạng.
   async startPractice(userId: string, level: BotLevel) {
@@ -168,6 +189,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     },
     finish: async (room, o) => {
       await this.save(room, o);
+      if (room.type === 'PRIVATE') this.rematches.set(room.id, { users: [...room.players.keys()], asked: new Map(), timer: setTimeout(() => this.rematches.delete(room.id), REMATCH_MS).unref() });
       if (room.type === 'TOURNAMENT') this.onTournamentResult(room.id, [...o.results].find(([, r]) => r === 'WIN')![0]);
     },
   };

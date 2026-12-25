@@ -34,6 +34,8 @@
   --primary: #823df5; --violet-soft: #b896ff; --electric: #398bff; --gold: #ffc857; --good: #29d9a5; --bad: #ff6480;
 }
 @layer base {
+  /* Ô lưới được phép co nhỏ hơn nội dung, để chữ dài xuống dòng thay vì đẩy cả trang tràn ngang. */
+  .grid > * { min-width: 0; }
   * { @apply border-border; }
   body { @apply text-foreground font-sans antialiased; min-height: 100dvh; background-color: var(--background); }
   /* Hai quầng sáng rất nhạt để nền có chiều sâu; đứng yên nên không tốn sức vẽ lại khi cuộn. */

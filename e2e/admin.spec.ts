@@ -4,6 +4,11 @@ test.use({ storageState: ({ admin }, use) => use(admin), contextOptions: { reduc
 
 test('bảy tab quản trị không tràn khung và đạt trợ năng', async ({ page }) => {
   const found: string[] = [];
+  // Dữ liệu xấu nhất: đường dẫn, lỗi và thao tác là chuỗi rất dài không có dấu cách.
+  await page.route('**/api/admin/system', async route => {
+    const response = await route.fetch(), long = 'GET/api/'.padEnd(120, 'x'), createdAt = new Date().toISOString();
+    await route.fulfill({ response, json: { ...await response.json(), slowest: [{ route: long, count: 3, maxMs: 1234 }], recentErrors: [{ id: 1, createdAt, source: 'api', message: long, stack: long }], audit: [{ id: 1, admin: long, action: long, createdAt }] } });
+  });
   await page.goto('/admin');
   for (const tab of ['Thống kê', 'Câu hỏi', 'Báo lỗi', 'Chủ đề', 'Người chơi', 'Giải đấu', 'Hệ thống']) {
     await page.getByRole('tab', { name: tab, exact: true }).click();

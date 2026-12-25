@@ -10,6 +10,7 @@
 - **Đấu 1v1**: ghép trận theo điểm hạng, hoặc tạo phòng và mời bạn bằng mã. Xử lý mất kết nối, hết giờ, bỏ cuộc.
 - **Giải đấu** loại trực tiếp 4, 8 hoặc 16 người, trận tự mở khi đến lượt.
 - **Luyện tập với máy** ba trình độ, không đổi điểm hạng.
+- **Đấu lại** ngay sau trận phòng riêng (khi cả hai đồng ý) hoặc trận với máy.
 - XP, cấp độ, bậc hạng Elo, thành tựu, chuỗi ngày, nhiệm vụ ngày và tuần, mùa giải theo tháng.
 - Bảng xếp hạng tuần, mùa, toàn cầu và điểm hạng.
 - **Quản trị**: thống kê, câu hỏi, báo lỗi từ người chơi, chủ đề, người chơi, giải đấu, theo dõi hệ thống.

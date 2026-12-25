@@ -11,6 +11,7 @@
 
 - Trang đấu trường bị sập khi vào trận giải đấu hoặc trận với máy, do các trận này không có mã phòng.
 - Trang tổng quan và trang quản trị tràn ngang trên điện thoại.
+- Tab Hệ thống tràn ngang trên điện thoại khi nhật ký có chuỗi dài.
 - Máy luyện tập suy nghĩ tới hơn 20 giây dù người chơi đã trả lời xong.
 - Đổi `X-Forwarded-For` ở mỗi yêu cầu thì đoán mật khẩu không bị giới hạn.
 - Trận bị hủy vẫn ghi là đang diễn ra trong database.

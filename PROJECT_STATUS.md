@@ -10,7 +10,7 @@ Cập nhật: 26/12/2026.
 | Quên mật khẩu | Quản trị viên cấp mật khẩu tạm |
 | Chơi đơn, thử thách ngày, sinh tồn | Xong |
 | Đấu 1v1: ghép trận, phòng mã, mất kết nối, hết giờ, bỏ cuộc | Xong |
-| Luyện tập với máy, vào lại ván dở | Xong |
+| Luyện tập với máy, đấu lại, vào lại ván dở | Xong |
 | Giao diện mới cho mọi trang, từ 320 px đến màn hình lớn | Xong |
 | XP, cấp độ, bậc hạng, 18 thành tựu, chuỗi ngày | Xong |
 | Nhiệm vụ ngày và tuần, mùa giải theo tháng | Xong |
@@ -29,7 +29,7 @@ Cập nhật: 26/12/2026.
 
 | Bộ test | Số test | Chạy bằng |
 | --- | --- | --- |
-| Máy chủ | 41 | `npm test` |
+| Máy chủ | 42 | `npm test` |
 | Giao diện trên Chrome | 24 | `npm run e2e` |
 
 GitHub Actions chạy cả hai bộ ở mỗi lần đẩy lên `main`.
