@@ -1,0 +1,18 @@
+# PostgreSQL cho máy lập trình. Mật khẩu ở đây chỉ dùng trên máy cá nhân.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: noithat
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d noithat -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+volumes:
+  db-data:

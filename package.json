@@ -1,0 +1,17 @@
+{
+  "name": "thiet-ke-noi-that",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "npm run db:migrate -w backend",
+    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w backend",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces"
+  },
+  "devDependencies": { "concurrently": "^10.1.0" }
+}
