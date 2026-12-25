@@ -5,6 +5,7 @@ import { ITEM_STEP, patchEntity, place } from '../editor/model/plan';
 import { kindOf, lookOf } from '../editor/model/products';
 import { useEditor } from '../editor/model/store';
 import type { Item, Room } from '../editor/model/types';
+import { DetailedModel } from './DetailedModel';
 import { modelOf, type ModelProps } from './furniture/models';
 import { material as mat } from './materials';
 import { grab, pointOnPlane } from './pointer';
@@ -43,11 +44,12 @@ function startDrag(e: ThreeEvent<PointerEvent>, room: Room, item: Item) {
 }
 
 export function FurnitureItem({ room, item, selected, bad }: { room: Room; item: Item; selected: boolean; bad: boolean }) {
-  const f = footprint(item), look = lookOf(item);
+  const f = footprint(item), look = lookOf(item), size = { w: item.w / 100, d: item.h / 100, h: look.tall / 100 };
+  const simple = <Model kind={kindOf(item)} {...size} color={look.color} />;
   return (
     <group position={[(room.x + f.x + f.w / 2) / 100, 0, (room.y + f.y + f.h / 2) / 100]} rotation={[0, -item.rot * Math.PI / 180, 0]}
       onPointerDown={e => startDrag(e, room, item)} onClick={e => e.stopPropagation()}>
-      <Model kind={kindOf(item)} w={item.w / 100} d={item.h / 100} h={look.tall / 100} color={look.color} />
+      {look.detailed ? <DetailedModel look={look.detailed} {...size} color={item.color} simple={simple} /> : simple}
       {(selected || bad) && <SelectionFrame w={item.w / 100 + 0.08} d={item.h / 100 + 0.08} color={bad ? '#e0453b' : '#19a497'} />}
     </group>
   );

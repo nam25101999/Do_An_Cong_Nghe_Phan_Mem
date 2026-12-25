@@ -17,7 +17,8 @@ export function createApp(db: Db, { authLimit = 30 } = {}) {
 
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
-  app.use(helmet());
+  // Mẫu 3D (.glb) giải nén ảnh bề mặt qua địa chỉ blob: ngay trong trình duyệt.
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'blob:'], 'connect-src': ["'self'", 'blob:'] } } }));
 
   const api = express.Router();
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });

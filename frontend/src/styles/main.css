@@ -73,6 +73,7 @@ select{font:inherit;color:var(--ink);padding:7px 9px;border:1px solid var(--line
 .products button{display:flex;align-items:center;gap:9px;text-align:left;color:var(--ink);padding:6px 8px}
 .products [aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .products i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
+.products img,.palette-item img{flex:none;object-fit:contain}
 .products small{display:block;color:var(--muted)}
 dialog{border:0;border-radius:10px;padding:26px;width:min(560px,94vw);color:var(--ink)}
 dialog::backdrop{background:rgb(36 49 58/.55)}

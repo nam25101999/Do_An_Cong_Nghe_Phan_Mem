@@ -38,7 +38,7 @@ test('thêm, xoay, xóa đồ rồi hoàn tác từng bước', () => {
 test('thả sát mép thì đồ vẫn nằm trong phòng', () => {
   editor().enterRoom(editor().plan!.rooms[4]!.id);
   editor().add('sofa', { x: 499, y: 1 });
-  assert.deepEqual([items()[0]!.x, items()[0]!.y], [300, 0]);
+  assert.deepEqual([items()[0]!.x, items()[0]!.y], [500 - items()[0]!.w, 0]);
 });
 test('một lần kéo là một bước hoàn tác, bản nháp được ghi lại', () => {
   const before = editor().plan!, steps = editor().history.length;

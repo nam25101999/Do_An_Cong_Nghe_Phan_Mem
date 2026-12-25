@@ -1,6 +1,6 @@
 import { money } from '../../../shared/format';
 import { CEILINGS, FLOORS, ITEM_COLORS, LAMPS, LIGHTS, WALL_COLORS, finishOf } from '../model/finishes';
-import { kindOf, lookOf, productOf, productsOf } from '../model/products';
+import { kindOf, lookOf, productOf, productsOf, thumbUrl } from '../model/products';
 import type { Item, Room, RoomFinish } from '../model/types';
 
 export function ColorPicker({ label, value, colors, onChange }: { label: string; value: string; colors: string[]; onChange: (c: string) => void }) {
@@ -33,7 +33,7 @@ export function ProductFields({ item, onChange }: { item: Item; onChange: (p: Pa
           {products.map(p => (
             <button type="button" key={p.id} aria-pressed={p.id === current?.id}
               onClick={() => onChange({ kind, product: p.id, w: p.w, h: p.h, color: undefined })}>
-              <i style={{ background: p.color }} /><span><b>{p.brand}</b> {p.name}<small>{p.w} × {p.h} cm · {money(p.price)}</small></span>
+              {p.look ? <img src={thumbUrl(p.look.id)} alt="" width={48} height={48} loading="lazy" /> : <i style={{ background: p.color }} />}<span><b>{p.brand}</b> {p.name}<small>{p.w} × {p.h} cm · {money(p.price)}</small></span>
             </button>
           ))}
         </div>

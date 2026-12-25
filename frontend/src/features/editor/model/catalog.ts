@@ -23,6 +23,7 @@ export const FURNITURE: Record<string, FurnitureKind> = {
   tabdau:   { name: 'Tab đầu giường', w: 45,  h: 40,  shape: 'box',   rooms: ['ngu'] },
   trangdiem:{ name: 'Bàn trang điểm', w: 100, h: 45,  shape: 'box',   rooms: ['ngu'] },
   sofa:     { name: 'Sofa',           w: 200, h: 85,  shape: 'sofa',  rooms: ['khach'] },
+  ghebanh:  { name: 'Ghế bành',       w: 82,  h: 99,  shape: 'sofa',  rooms: ['khach', 'ngu'] },
   sapgu:    { name: 'Sập gụ',         w: 200, h: 160, shape: 'inset', rooms: ['khach'] },
   bantra:   { name: 'Bàn trà',        w: 110, h: 60,  shape: 'inset', rooms: ['khach'] },
   ketv:     { name: 'Kệ tivi',        w: 180, h: 40,  shape: 'cabinet', rooms: ['khach', 'ngu'] },

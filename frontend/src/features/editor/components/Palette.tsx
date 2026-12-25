@@ -3,7 +3,7 @@ import { metres } from '../../../shared/format';
 import { FURNITURE, ROOM_TYPES, type FurnitureKind } from '../model/catalog';
 import { scopeOf } from '../model/plan';
 import { useEditor } from '../model/store';
-import { BRANDS, productsOf, type Product } from '../model/products';
+import { BRANDS, productsOf, thumbUrl, type Product } from '../model/products';
 import type { Plan, Point } from '../model/types';
 import { dropTarget } from './canvas-point';
 import { FurnitureShape } from './FurnitureShape';
@@ -51,7 +51,7 @@ function FurnitureList({ entries, productFor }: ListProps) {
         const product = productFor(kind)!;
         const side = Math.max(f.w, f.h) + 6;
         return <PaletteItem key={kind} kind={kind} name={f.name} product={product} size={`${product.brand} · ${product.w} × ${product.h} cm`}
-          icon={<svg viewBox={`${(f.w - side) / 2} ${(f.h - side) / 2} ${side} ${side}`} aria-hidden="true"><FurnitureShape {...f} /></svg>} />;
+          icon={product.look ? <img src={thumbUrl(product.look.id)} alt="" width={48} height={48} draggable={false} /> : <svg viewBox={`${(f.w - side) / 2} ${(f.h - side) / 2} ${side} ${side}`} aria-hidden="true"><FurnitureShape {...f} /></svg>} />;
       })}
     </div>
   );

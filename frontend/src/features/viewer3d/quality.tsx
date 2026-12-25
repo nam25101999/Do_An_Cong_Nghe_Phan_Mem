@@ -2,12 +2,13 @@ import { useThree } from '@react-three/fiber';
 import { EffectComposerContext } from '@react-three/postprocessing';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Plan } from '../editor/model/types';
+import { useLoadedModels } from './DetailedModel';
 import { useDoors } from './doors';
 
 // Đang chuyển động thì vẽ nhẹ cho mượt. Đứng yên thì vẽ một khung hình thật nét rồi nghỉ, máy không phải chạy liên tục.
 export function useRenderQuality(plan: Plan, view: string) {
   const [still, setStill] = useState(false), [pace, setPace] = useState(1);
-  const open = useDoors(s => s.open), wake = useRef<(ms?: number) => void>(() => {});
+  const open = useDoors(s => s.open), loaded = useLoadedModels(s => s.count), wake = useRef<(ms?: number) => void>(() => {});
 
   useEffect(() => {
     let timer = 0;
@@ -24,7 +25,7 @@ export function useRenderQuality(plan: Plan, view: string) {
     for (const [name, fn] of events) window.addEventListener(name, fn as EventListener, { capture: true, passive: true });
     return () => { clearTimeout(timer); for (const [name, fn] of events) window.removeEventListener(name, fn as EventListener, { capture: true }); };
   }, []);
-  useEffect(() => { wake.current(1600); }, [plan, view, open]); // đủ cho cửa mở hết và ánh sáng phòng chụp lại xong
+  useEffect(() => { wake.current(1600); }, [plan, view, open, loaded]); // đủ cho cửa mở hết và ánh sáng phòng chụp lại xong
   return { still, pace, setPace };
 }
 
@@ -33,14 +34,14 @@ export const stillDpr = () => Math.min(2, Math.max(1, Math.sqrt(4.5e6 / (window.
 
 // Bóng nắng chỉ đổi khi nhà hoặc cửa đổi, nên không vẽ lại lúc chỉ đi hay xoay góc nhìn.
 export function ShadowRefresh({ plan, still }: { plan: Plan; still: boolean }) {
-  const { gl } = useThree(), open = useDoors(s => s.open);
+  const { gl } = useThree(), open = useDoors(s => s.open), loaded = useLoadedModels(s => s.count);
   useEffect(() => { gl.shadowMap.autoUpdate = false; return () => { gl.shadowMap.autoUpdate = true; }; }, [gl]);
   useEffect(() => {
     gl.shadowMap.needsUpdate = true;
     if (still) return;
     const timer = setInterval(() => { gl.shadowMap.needsUpdate = true; }, 100), stop = setTimeout(() => clearInterval(timer), 1600);
     return () => { clearInterval(timer); clearTimeout(stop); };
-  }, [gl, plan, open, still]);
+  }, [gl, plan, open, loaded, still]);
   return null;
 }
 

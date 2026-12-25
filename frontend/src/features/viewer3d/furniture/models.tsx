@@ -346,4 +346,5 @@ const MODELS: Record<string, Model> = {
   tuche: teaCabinet, tham: rug, bepdai: kitchen, tulanh: fridge, banan: diningTable, ghe: chair, boncau: toilet, lavabo: washbasin, tamdung: shower,
   maygiat: washer, bantho: altar, banlv: desk, kesach: bookshelf, cay: plant,
 };
+MODELS.ghebanh = MODELS.sofa!;
 export const modelOf = (kind: string | undefined): Model => (kind && MODELS[kind]) || block;

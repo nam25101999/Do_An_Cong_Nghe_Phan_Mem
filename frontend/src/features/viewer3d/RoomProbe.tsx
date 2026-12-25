@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { findRoom } from '../editor/model/plan';
 import { useEditor } from '../editor/model/store';
 import type { Plan } from '../editor/model/types';
+import { useLoadedModels } from './DetailedModel';
 import { useDoors } from './doors';
 
 // Chụp lại chính căn phòng từ tâm phòng để làm ánh sáng nền và hình phản chiếu.
 // Nhờ vậy tường màu hắt màu lên trần, sàn bóng phản chiếu đúng cửa sổ và đèn của phòng.
 export function RoomProbe({ plan }: { plan: Plan }) {
   const { gl, scene, invalidate } = useThree();
-  const { roomId, dragging } = useEditor(), open = useDoors(s => s.open);
+  const { roomId, dragging } = useEditor(), open = useDoors(s => s.open), loaded = useLoadedModels(s => s.count);
   const current = useRef<THREE.WebGLRenderTarget | null>(null);
   const room = findRoom(plan, roomId);
   const x = room ? (room.x + room.w / 2) / 100 : plan.w / 200, z = room ? (room.y + room.h / 2) / 100 : plan.h / 200;
@@ -33,7 +34,7 @@ export function RoomProbe({ plan }: { plan: Plan }) {
       invalidate();
     }, current.current ? 800 : 60); // đợi cửa mở hoặc món đồ xoay xong
     return () => clearTimeout(timer);
-  }, [gl, scene, invalidate, x, z, plan, dragging, open]);
+  }, [gl, scene, invalidate, x, z, plan, dragging, open, loaded]);
 
   useEffect(() => () => { scene.environment = null; current.current?.dispose(); current.current = null; }, [scene]);
   return null;
