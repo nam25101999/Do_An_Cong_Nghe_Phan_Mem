@@ -77,6 +77,15 @@ test('rút tên đúng lúc giải bắt đầu không làm hỏng nhánh đấu
   const [left] = await Promise.all([players[0]!.post(`/tournaments/${cup.id}/leave`), t.app.get(TournamentService).tick()]); assert.equal(left.status, 409);
   const entries = await t.db.tournamentEntry.count({ where: { tournamentId: cup.id } }); assert.equal(entries, 4);
 });
+test('danh sách giải: sắp mở lên trước, giải đã hủy chỉ hiện với quản trị viên và người đã đăng ký', async () => {
+  const boss = await admin('xep_giai'), fan = await t.player('fan_giai'), other = await t.player('khach_giai');
+  const open = async (name: string, hours: number) => (await boss.post('/tournaments', { name, size: 4, startsAt: new Date(Date.now() + hours * 3_600_000).toISOString() })).body.id as string;
+  const far = await open('Cúp xa', 48), near = await open('Cúp gần', 2), gone = await open('Cúp hủy', 1);
+  await fan.post(`/tournaments/${gone}/join`); assert.equal((await boss.call('DELETE', `/tournaments/${gone}`)).status, 200);
+  const ids = async (c: typeof boss | typeof fan) => ((await c.get('/tournaments')).body as { id: string }[]).map(x => x.id);
+  const seen = await ids(other); assert.ok(seen.indexOf(near) >= 0 && seen.indexOf(near) < seen.indexOf(far)); assert.ok(!seen.includes(gone));
+  for (const c of [boss, fan]) { const list = await ids(c); assert.ok(list.indexOf(gone) > list.indexOf(far)); }
+});
 test('ẩn câu hỏi thì ván mới không dùng nữa, dù danh sách câu được giữ trong bộ nhớ', async () => {
   const boss = await admin('an_cau'), bank = t.app.get(QuestionService), [first] = await bank.pool();
   const q = await t.db.question.findUniqueOrThrow({ where: { id: first!.id } }), { id } = q;

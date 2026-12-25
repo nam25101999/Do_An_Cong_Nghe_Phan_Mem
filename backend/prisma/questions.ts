@@ -151,7 +151,7 @@ const BASE: Bank[] = [
       ['Ai là tác giả của Truyện Kiều?', ['Nguyễn Du', 'Nguyễn Trãi', 'Hồ Xuân Hương', 'Nguyễn Đình Chiểu'], 'Truyện Kiều, còn gọi là Đoạn trường tân thanh, do Nguyễn Du viết.'],
     ],
     MEDIUM: [
-      ['Đỉnh núi nào cao nhất Việt Nam?', ['Fansipan', 'Bạch Mã', 'Bà Đen', 'Langbiang'], 'Fansipan thuộc dãy Hoàng Liên Sơn, cao khoảng 3.143 m.'],
+      ['Đỉnh núi nào cao nhất Việt Nam?', ['Fansipan', 'Bạch Mã', 'Bà Đen', 'Langbiang'], 'Fansipan thuộc dãy Hoàng Liên Sơn, cao 3.147,3 m theo số đo công bố năm 2019.'],
       ['Ký hiệu hóa học của vàng là gì?', ['Au', 'Ag', 'Fe', 'Cu'], 'Au bắt nguồn từ tên Latinh “aurum”. Ag là bạc.'],
       ['Chiến thắng Điện Biên Phủ diễn ra năm nào?', ['1954', '1945', '1975', '1968'], 'Chiến dịch Điện Biên Phủ kết thúc thắng lợi ngày 7 tháng 5 năm 1954.'],
       ['Đại dương nào lớn nhất thế giới?', ['Thái Bình Dương', 'Đại Tây Dương', 'Ấn Độ Dương', 'Bắc Băng Dương'], 'Thái Bình Dương chiếm khoảng một phần ba diện tích bề mặt Trái Đất.'],

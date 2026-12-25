@@ -2,6 +2,9 @@
 
 ## 0.4.0, 26/12/2026
 
+- Danh sách giải đấu: giải sắp mở lên trước, giải đã hủy chỉ hiện với quản trị viên và người từng đăng ký.
+- Tổng quan ẩn các khối số liệu khi người chơi chưa có ván nào.
+- Cập nhật ba câu Kiến thức: Vịnh Hạ Long, độ cao Fansipan, ảnh hố đen. Migration `knowledge_facts` không đổi đáp án đúng.
 - Sửa lời chín câu mua hàng: "một gói", "một quyển" thay cho "một cái". Migration `question_wording` chỉ đổi chữ.
 - Thêm test quét mọi API để bảo đảm không đường dẫn nào quên phân quyền.
 - Tải sẵn trang trận đấu để vào trận ngay cả khi mạng chậm.

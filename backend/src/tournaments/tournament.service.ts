@@ -29,8 +29,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   }
 
   async list(me: User) {
-    const rows = await this.db.tournament.findMany({ orderBy: [{ startsAt: 'desc' }], take: 30, include: { entries: { include: { user: true } } } });
-    return rows.map(t => ({ id: t.id, name: t.name, size: t.size, status: t.status, startsAt: t.startsAt, players: t.entries.length, joined: t.entries.some(e => e.userId === me.id), winner: t.entries.find(e => e.place === 1)?.user.displayName ?? null }));
+    // Giải đang đấu và sắp mở xếp trước, gần ngày nhất ở trên. Giải đã hủy chỉ hiện với quản trị viên và người từng đăng ký.
+    const include = { entries: { include: { user: true } } } as const;
+    const [current, past] = await Promise.all([
+      this.db.tournament.findMany({ where: { status: { in: ['OPEN', 'RUNNING'] } }, orderBy: { startsAt: 'asc' }, take: 30, include }),
+      this.db.tournament.findMany({ where: { OR: [{ status: 'FINISHED' }, { status: 'CANCELLED', ...(me.role !== 'ADMIN' && { entries: { some: { userId: me.id } } }) }] }, orderBy: { startsAt: 'desc' }, take: 20, include }),
+    ]);
+    return [...current, ...past].map(t => ({ id: t.id, name: t.name, size: t.size, status: t.status, startsAt: t.startsAt, players: t.entries.length, joined: t.entries.some(e => e.userId === me.id), winner: t.entries.find(e => e.place === 1)?.user.displayName ?? null }));
   }
   async detail(me: User, id: string) {
     const t = await this.db.tournament.findUnique({ where: { id }, include: { entries: { include: { user: true }, orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }] }, matches: { orderBy: [{ round: 'asc' }, { slot: 'asc' }] } } });

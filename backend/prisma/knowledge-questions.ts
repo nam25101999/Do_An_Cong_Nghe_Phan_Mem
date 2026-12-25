@@ -81,7 +81,7 @@ Nhân vật Chí Phèo do nhà văn nào sáng tạo?|Nam Cao|Ngô Tất Tố|V�
 Ai viết vở kịch Romeo và Juliet?|William Shakespeare|Victor Hugo|Molière|Charles Dickens|Shakespeare viết vở kịch này vào khoảng những năm 1590.
 Bức tranh Đêm đầy sao là của họa sĩ nào?|Vincent van Gogh|Claude Monet|Pablo Picasso|Salvador Dalí|Van Gogh vẽ bức tranh năm 1889.
 Dân ca quan họ gắn liền với vùng đất nào?|Bắc Ninh|Nghệ An|Huế|Cần Thơ|Quan họ là lối hát đối đáp của liền anh, liền chị vùng Kinh Bắc.
-Vịnh Hạ Long thuộc tỉnh nào?|Quảng Ninh|Hải Phòng|Ninh Bình|Thanh Hóa|Thành phố Hạ Long nằm bên bờ vịnh, thuộc tỉnh Quảng Ninh.
+Vịnh Hạ Long nằm ở địa phương nào?|Quảng Ninh|Hải Phòng|Ninh Bình|Thanh Hóa|Vịnh Hạ Long nằm ở Quảng Ninh, kề quần đảo Cát Bà của Hải Phòng.
 Bộ phận nào của máy tính thực hiện phần lớn các phép tính?|CPU|Ổ cứng|Màn hình|Bộ nguồn|CPU là bộ xử lý trung tâm, thực hiện các lệnh của chương trình.
 Một byte gồm bao nhiêu bit?|8|2|10|16|Mỗi byte có 8 bit nên biểu diễn được 256 giá trị.
 Khi bắt đầu ván cờ vua, mỗi bên có bao nhiêu quân?|16|12|8|32|Mỗi bên có 8 tốt và 8 quân khác.
@@ -147,7 +147,7 @@ Hạt nào được CERN công bố phát hiện năm 2012?|Hạt Higgs|Positron
 Proton gồm các quark hóa trị nào?|Hai lên, một xuống|Một lên, hai xuống|Ba lên|Hai lạ, một lên|Neutron thì ngược lại: một quark lên và hai quark xuống.
 Nguyên lý bất định trong cơ học lượng tử gắn với tên ai?|Werner Heisenberg|Erwin Schrödinger|Max Planck|Paul Dirac|Nguyên lý nói rằng không thể đo chính xác đồng thời vị trí và động lượng.
 Độ không tuyệt đối bằng bao nhiêu độ C?|−273,15|−100|−459,67|−180|−273,15 °C bằng 0 K; −459,67 là giá trị theo độ F.
-Bức ảnh hố đen đầu tiên, công bố năm 2019, chụp hố đen ở thiên hà nào?|Messier 87|Tiên Nữ|Dải Ngân Hà|Messier 31|Kính thiên văn Chân trời sự kiện chụp hố đen ở tâm Messier 87. Messier 31 chính là Tiên Nữ.
+Bức ảnh hố đen đầu tiên, công bố năm 2019, chụp hố đen ở thiên hà nào?|Messier 87|Tiên Nữ|Dải Ngân Hà|Xoáy Nước|Kính thiên văn Chân trời sự kiện chụp hố đen ở tâm Messier 87, cách Trái Đất khoảng 55 triệu năm ánh sáng.
 Ngôi sao nào gần Mặt Trời nhất?|Cận Tinh (Proxima Centauri)|Thiên Lang (Sirius)|Chức Nữ (Vega)|Bắc Cực (Polaris)|Cận Tinh cách Mặt Trời khoảng 4,24 năm ánh sáng.
 Kim loại nào có nhiệt độ nóng chảy cao nhất?|Vonfram|Titan|Bạch kim|Sắt|Vonfram nóng chảy ở khoảng 3.422 °C nên từng dùng làm dây tóc bóng đèn.
 Quy trình Haber – Bosch dùng để sản xuất chất nào?|Amoniac|Axit sunfuric|Nhôm|Xi măng|Quy trình kết hợp nitơ với hydro, là nền tảng của phân đạm công nghiệp.

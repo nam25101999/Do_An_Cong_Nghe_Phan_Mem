@@ -21,14 +21,15 @@ const SPLIT = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1f
 // Thứ tự: mình là ai, chơi gì ngay, rồi mới đến thành tích và số liệu.
 export default function Dashboard() {
   const me = useMe().data!, profile = useProfile(me.username, true);
+  const played = !!profile.data?.stats.gamesPlayed; // chưa chơi ván nào thì các khối số liệu toàn số 0, không có gì để xem
   return <div className="grid gap-8 lg:gap-10">
     <Reveal><Overview me={me} profile={profile.data} failed={!!profile.error} /></Reveal>
     <Reveal order={1} className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]"><Hero /><DailyCard /></Reveal>
     <Reveal order={2}><Modes me={me} profile={profile.data} /></Reveal>
     <Reveal order={3} id="nhiem-vu" className="scroll-mt-24"><Missions /></Reveal>
     <Reveal order={4} className={SPLIT}><section><Head title="Ván gần đây" href={`/profile/${me.username}`} link="Xem tất cả" /><HistoryList limit={5} /><div className="mt-4"><Warmup /></div></section><TopPlayers me={me.username} /></Reveal>
-    <Reveal order={5}><Head title="Bảy ngày qua" /><WeekStats /></Reveal>
+    {played && <Reveal order={5}><Head title="Bảy ngày qua" /><WeekStats /></Reveal>}
     <Reveal order={5} className={SPLIT}><Showcase /><section className="panel p-6"><Head title="Bạn bè" href="/friends" link="Danh sách" /><FriendActivity invite limit={6} /></section></Reveal>
-    <Reveal order={5}><Head title="Phong độ của bạn" /><Analytics profile={profile.data} /></Reveal>
+    {played && <Reveal order={5}><Head title="Phong độ của bạn" /><Analytics profile={profile.data} /></Reveal>}
   </div>;
 }
