@@ -1,4 +1,5 @@
 import { startApp } from './harness.js';
+import { QuestionService } from '../src/game/question.service.js';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { io, type Socket } from 'socket.io-client';
@@ -46,7 +47,7 @@ test('ván dở: vào lại được, mở ván khác thì lượt sinh tồn đ
 });
 test('biểu đồ và thông báo lấy từ dữ liệu thật', async () => {
   const p = await t.player('so_lieu'); assert.deepEqual((await p.get('/notifications')).body, []);
-  let s = (await p.post('/games', { mode: 'ENDLESS' })).body; await p.post(`/games/${s.id}/answer`, { index: 0, choice: await t.pick(s.question) }); await p.post(`/games/${s.id}/quit`);
+  const s = (await p.post('/games', { mode: 'ENDLESS' })).body; await p.post(`/games/${s.id}/answer`, { index: 0, choice: await t.pick(s.question) }); await p.post(`/games/${s.id}/quit`);
   const { days } = (await p.get('/analytics')).body, u = await t.db.gameSession.findUniqueOrThrow({ where: { id: s.id } });
   assert.equal(days.length, 14); assert.deepEqual({ ...days.at(-1), day: '' }, { day: '', xp: u.xpEarned, games: 1, answers: 1, correct: 1 }); assert.ok(days.slice(0, 13).every((d: any) => d.xp === 0 && d.answers === 0));
   assert.ok((await p.get('/notifications')).body.some((n: any) => n.kind === 'achievement'));
@@ -75,4 +76,13 @@ test('rút tên đúng lúc giải bắt đầu không làm hỏng nhánh đấu
   await t.db.tournament.update({ where: { id: cup.id }, data: { startsAt: new Date(Date.now() - 1) } });
   const [left] = await Promise.all([players[0]!.post(`/tournaments/${cup.id}/leave`), t.app.get(TournamentService).tick()]); assert.equal(left.status, 409);
   const entries = await t.db.tournamentEntry.count({ where: { tournamentId: cup.id } }); assert.equal(entries, 4);
+});
+test('ẩn câu hỏi thì ván mới không dùng nữa, dù danh sách câu được giữ trong bộ nhớ', async () => {
+  const boss = await admin('an_cau'), bank = t.app.get(QuestionService), [first] = await bank.pool();
+  const q = await t.db.question.findUniqueOrThrow({ where: { id: first!.id } }), { id } = q;
+  assert.equal((await boss.call('PUT', `/admin/questions/${id}`, { ...q, active: false })).status, 200);
+  assert.ok(!(await bank.pool()).some(x => x.id === id));
+  assert.equal((await boss.call('PUT', `/admin/questions/${id}`, { ...q, active: true })).status, 200);
+  assert.ok((await bank.pool()).some(x => x.id === id));
+  const iq = await bank.pool('iq'); assert.ok(iq.length > 0 && iq.length < (await bank.pool()).length);
 });

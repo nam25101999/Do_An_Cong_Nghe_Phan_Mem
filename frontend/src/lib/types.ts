@@ -13,10 +13,10 @@ export interface Unlocked { code: string; name: string; description: string; ico
 export interface Review { id: number; text: string; figure: string | null; options: string[]; answerIndex: number; explanation: string; difficulty: Difficulty; category: string; choice: number | null; correct: boolean; points: number; timeMs: number }
 export interface GameResult { id: string; mode: Game['mode']; score: number; correctCount: number; total: number; maxCombo: number; xpEarned: number; unlocked: Unlocked[]; answers: Review[] }
 export interface Side { player: Player; score: number; correctCount: number; maxCombo: number; result: Result; forfeited: boolean; ratingBefore: number; ratingAfter: number; xpEarned: number }
-export interface MatchResult { id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT'; total: number; me: Side; rival: Side; unlocked: Unlocked[]; answers: Review[] }
+export interface MatchResult { id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT' | 'PRACTICE'; total: number; me: Side; rival: Side; unlocked: Unlocked[]; answers: Review[] }
 export interface MatchPlayer extends Player { score: number; correct: number; combo: number; answered: boolean; online: boolean; reconnectMs: number | null; last: { choice: number | null; correct: boolean; points: number } | null }
 export interface MatchState {
-  id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT'; code: string | null; phase: 'waiting' | 'countdown' | 'question' | 'reveal' | 'saving' | 'ended' | 'cancelled'; note: string | null; index: number; total: number;
+  id: string; type: 'RANKED' | 'PRIVATE' | 'TOURNAMENT' | 'PRACTICE'; code: string | null; phase: 'waiting' | 'countdown' | 'question' | 'reveal' | 'saving' | 'ended' | 'cancelled'; note: string | null; index: number; total: number;
   remainingMs: number | null; question: Question | null; myChoice: number | null; reveal: Reveal | null; me: MatchPlayer; rival: MatchPlayer | null;
 }
 export interface ArenaState { searching: { waitedMs: number; players: number } | null; match: MatchState | null }
@@ -29,11 +29,14 @@ export interface Profile extends Player {
   stats: Record<'gamesPlayed' | 'correctAnswers' | 'totalAnswers' | 'bestCombo' | 'bestEndless' | 'perfectGames' | 'dailyCompleted' | 'wins' | 'losses' | 'draws' | 'streak' | 'longestStreak', number>;
   achievements: { code: string; name: string; icon: string; unlockedAt: string }[];
 }
+export interface Notice { id: string; kind: 'mission' | 'achievement' | 'season' | 'tournament'; title: string; text: string; href: string; at: string | null }
+export interface DayStat { day: string; xp: number; games: number; answers: number; correct: number }
+export interface Unfinished { id: string; mode: 'SOLO' | 'ENDLESS'; score: number; index: number; total: number | null; lives: number; startedAt: string }
 export const DIFFICULTY: Record<Difficulty, { label: string; className: string }> = {
   EASY: { label: 'Dễ', className: 'text-good border-good/40' }, MEDIUM: { label: 'Vừa', className: 'text-electric border-electric/40' },
   HARD: { label: 'Khó', className: 'text-warn border-warn/40' }, EXPERT: { label: 'Chuyên gia', className: 'text-bad border-bad/40' },
 };
-export const MODE: Record<string, string> = { SOLO: 'Chơi đơn', DAILY: 'Thử thách ngày', ENDLESS: 'Sinh tồn', RANKED: 'Đấu hạng 1v1', PRIVATE: 'Phòng riêng', TOURNAMENT: 'Giải đấu' };
+export const MODE: Record<string, string> = { SOLO: 'Chơi đơn', DAILY: 'Thử thách ngày', ENDLESS: 'Sinh tồn', RANKED: 'Đấu hạng 1v1', PRIVATE: 'Phòng riêng', TOURNAMENT: 'Giải đấu', PRACTICE: 'Luyện tập với máy' };
 export const RESULT: Record<Result, { label: string; className: string }> = { WIN: { label: 'Thắng', className: 'text-good' }, LOSE: { label: 'Thua', className: 'text-bad' }, DRAW: { label: 'Hòa', className: 'text-warn' } };
 export const num = (n: number) => n.toLocaleString('vi-VN');
 export const percent = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');

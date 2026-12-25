@@ -8,9 +8,12 @@
 - [x] Báo lỗi câu hỏi và theo dõi hệ thống
 - [x] 302 câu hỏi, rà bảo mật và tốc độ
 - [x] Thử trên trình duyệt ở khổ điện thoại
+- [x] 1.020 câu hỏi, luyện tập với máy, xóa tài khoản, cấp lại mật khẩu
+- [x] Thiết kế lại toàn bộ giao diện
+- [x] Test giao diện tự động và GitHub Actions
+- [x] Đo tải nhiều người cùng lúc
 
 ## Tiếp theo
 
-- [ ] Test giao diện tự động
-- [ ] Quên mật khẩu (cần dịch vụ gửi email)
-- [ ] Đo tải nhiều người cùng lúc
+- [ ] Tự đặt lại mật khẩu qua email (cần dịch vụ gửi email)
+- [ ] Đưa trạng thái trận sang Redis để chạy nhiều tiến trình

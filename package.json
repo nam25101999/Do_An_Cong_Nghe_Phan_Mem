@@ -14,12 +14,15 @@
     "dev": "concurrently -k -n api,web -c magenta,blue \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build --workspaces",
     "start": "concurrently -k -n api,web \"npm run start -w backend\" \"npm run start -w frontend\"",
-    "typecheck": "npm run typecheck --workspaces",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e",
     "test": "npm test --workspaces --if-present",
+    "e2e": "playwright test -c e2e",
     "lint": "eslint ."
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.2.0",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",

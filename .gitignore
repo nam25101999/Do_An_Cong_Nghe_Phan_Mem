@@ -13,3 +13,4 @@ Thumbs.db
 next-env.d.ts
 *.tsbuildinfo
 frontend/AGENTS.md
+e2e/results/

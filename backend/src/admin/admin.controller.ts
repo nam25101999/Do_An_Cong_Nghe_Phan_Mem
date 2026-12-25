@@ -6,6 +6,7 @@ import { AuthService } from '../auth/auth.service.js';
 import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
 import { Zod } from '../core/zod.pipe.js';
+import { QuestionService } from '../game/question.service.js';
 import { AuditService } from '../system/audit.service.js';
 import type { User } from '../generated/prisma/client.js';
 import { publicPlayer } from '../players/player.view.js';
@@ -33,7 +34,7 @@ const duplicate = (message: string) => (e: { code?: string }): never => {
 @AdminOnly()
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly db: Db, private readonly cache: Cache, private readonly gateway: ArenaGateway, private readonly audit: AuditService, private readonly auth: AuthService) {}
+  constructor(private readonly db: Db, private readonly cache: Cache, private readonly gateway: ArenaGateway, private readonly audit: AuditService, private readonly auth: AuthService, private readonly bank: QuestionService) {}
 
   @Get('stats')
   stats() { return this.cache.remember('admin:stats', 30, () => this.loadStats()); }
@@ -100,12 +101,14 @@ export class AdminController {
   @Post('questions')
   async createQuestion(@Me() me: User, @Body(new Zod(questionBody)) data: z.output<typeof questionBody>) {
     const q = await this.db.question.create({ data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt'));
+    this.bank.changed();
     await this.audit.log(me, `Thêm câu hỏi số ${q.id}`);
     return q;
   }
   @Put('questions/:id')
   async updateQuestion(@Me() me: User, @Param('id', ParseIntPipe) id: number, @Body(new Zod(questionBody)) data: z.output<typeof questionBody>) {
     const q = await this.db.question.update({ where: { id }, data }).catch(duplicate('Chủ đề này đã có câu hỏi giống hệt'));
+    this.bank.changed();
     await this.audit.log(me, `Sửa câu hỏi số ${id}`);
     return q;
   }
@@ -115,6 +118,7 @@ export class AdminController {
     const used = await this.db.gameAnswer.count({ where: { questionId: id } }) + await this.db.gameSession.count({ where: { questionIds: { has: id } } }) + await this.db.dailyChallenge.count({ where: { questionIds: { has: id } } }) + await this.db.match.count({ where: { questionIds: { has: id } } });
     if (used) await this.db.question.update({ where: { id }, data: { active: false } }).catch(duplicate(''));
     else await this.db.question.delete({ where: { id } }).catch(duplicate(''));
+    this.bank.changed();
     await this.audit.log(me, `${used ? 'Ẩn' : 'Xóa'} câu hỏi số ${id}`);
     return { hidden: used > 0 };
   }

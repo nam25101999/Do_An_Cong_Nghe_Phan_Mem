@@ -10,13 +10,13 @@ export function Icon({ name, className }: { name: string; className?: string }) 
 
 export const AVATARS: Record<string, [string, string]> = { fox: ['🦊', 'Cáo'], owl: ['🦉', 'Cú'], tiger: ['🐯', 'Hổ'], panda: ['🐼', 'Gấu trúc'], whale: ['🐳', 'Cá voi'], dragon: ['🐲', 'Rồng'], cat: ['🐱', 'Mèo'], robot: ['🤖', 'Rô-bốt'], lion: ['🦁', 'Sư tử'], wolf: ['🐺', 'Sói'] };
 export function Avatar({ name, className }: { name: string; className?: string }) {
-  return <span aria-hidden className={cn('notch grid size-10 shrink-0 place-items-center bg-raised text-xl [--n:8px]', className)}>{(AVATARS[name] ?? AVATARS.fox)![0]}</span>;
+  return <span aria-hidden className={cn('notch grid size-10 shrink-0 place-items-center bg-linear-to-br from-input to-raised text-xl [--n:8px]', className)}>{(AVATARS[name] ?? AVATARS.fox)![0]}</span>;
 }
 export function PageHead({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return <header className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>{children && <p className="mt-1.5 max-w-prose text-muted-foreground">{children}</p>}</div>{action}</header>;
 }
 export function Loading({ rows = 3 }: { rows?: number }) {
-  return <div role="status" aria-label="Đang tải" className="grid gap-3">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-20 bg-raised/60" />)}</div>;
+  return <div role="status" aria-label="Đang tải" className="grid gap-3">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-20" />)}</div>;
 }
 export function Failed({ error, retry }: { error: Error; retry?: () => void }) {
   return <div role="alert" className="panel grid justify-items-center gap-3 p-8 text-center"><p>{error.message}</p>{retry && <Button variant="outline" onClick={retry}>Thử lại</Button>}</div>;
@@ -26,11 +26,11 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 }
 export function DifficultyTag({ value }: { value: Difficulty }) { const d = DIFFICULTY[value]; return <span className={cn('rounded-sm border px-2 py-0.5 text-xs font-semibold', d.className)}>{d.label}</span>; }
 export function Stat({ label, value, hint, className }: { label: string; value: React.ReactNode; hint?: string; className?: string }) {
-  return <div className="panel p-4"><p className="text-sm text-muted-foreground">{label}</p><p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', className)}>{value}</p>{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>;
+  return <div className="panel p-4 sm:p-5"><p className="text-sm text-muted-foreground">{label}</p><p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', className)}>{value}</p>{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>;
 }
 export function Bar({ value, max, label, className }: { value: number; max: number; label: string; className?: string }) {
   const p = max ? Math.min(100, (value / max) * 100) : 0;
-  return <div role="progressbar" aria-label={label} aria-valuenow={Math.round(p)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-sm bg-raised"><div className={cn('h-full rounded-sm bg-electric transition-[width] duration-500', className)} style={{ width: `${p}%` }} /></div>;
+  return <div role="progressbar" aria-label={label} aria-valuenow={Math.round(p)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-background/80 ring-1 ring-border ring-inset"><div className={cn('h-full rounded-full bg-electric transition-[width] duration-700 ease-out', className)} style={{ width: `${p}%` }} /></div>;
 }
 // Hình đố dạng lưới ký hiệu: ô cách nhau bằng dấu cách, hàng cách nhau bằng "/".
 export function Figure({ value }: { value: string }) {
@@ -42,5 +42,5 @@ export function Figure({ value }: { value: string }) {
 export function UnlockedList({ items }: { items: Unlocked[] }) {
   if (!items.length) return null;
   return <section className="grid gap-2"><h2 className="text-lg font-semibold">Thành tựu vừa mở</h2><div className="grid gap-2 sm:grid-cols-2">{items.map((u, i) =>
-    <div key={u.code} style={{ animationDelay: `${i * 120 + 200}ms` }} className="flex animate-pop items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 p-3"><Icon name={u.icon} className="size-7 shrink-0 text-warn" /><div className="min-w-0 flex-1"><p className="font-semibold">{u.name}</p><p className="text-sm text-muted-foreground">{u.description}</p></div><span className="font-display text-sm font-bold whitespace-nowrap text-warn">+{u.xpReward} XP</span></div>)}</div></section>;
+    <div key={u.code} style={{ animationDelay: `${i * 120 + 200}ms` }} className="sheen relative flex animate-pop items-center gap-3 overflow-hidden rounded-lg border border-gold/45 bg-gold/10 p-3.5"><span className="notch grid size-11 shrink-0 place-items-center bg-gold text-background [--n:8px]"><Icon name={u.icon} className="size-6" /></span><div className="min-w-0 flex-1"><p className="font-semibold">{u.name}</p><p className="text-sm text-muted-foreground">{u.description}</p></div><span className="font-display text-sm font-bold whitespace-nowrap text-warn">+{u.xpReward} XP</span></div>)}</div></section>;
 }

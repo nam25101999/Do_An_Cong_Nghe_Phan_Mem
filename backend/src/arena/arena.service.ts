@@ -28,7 +28,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   private readonly queue = new Matchmaker();
   private readonly rooms = new Map<string, MatchRoom>();
   private readonly byUser = new Map<string, MatchRoom>();
-  private readonly bots = new Map<string, { userId: string; level: BotLevel; asked: number }>(); // theo mã phòng
+  private readonly bots = new Map<string, { userId: string; level: BotLevel; asked: number; choice: number }>(); // theo mã phòng
   private ticker?: NodeJS.Timeout;
 
   constructor(private readonly db: Db, private readonly questions: QuestionService, private readonly progress: ProgressService) {}
@@ -94,7 +94,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     this.assertFree(userId);
     const room = this.open('PRACTICE', null);
     this.byUser.set(userId, room);
-    this.bots.set(room.id, { userId: bot.id, level, asked: -1 });
+    this.bots.set(room.id, { userId: bot.id, level, asked: -1, choice: 0 });
     room.join(card);
     room.join({ userId: bot.id, ...publicPlayer(bot) });
     if (!this.isOnline(userId)) room.disconnect(userId);
@@ -105,8 +105,8 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   private playBot(room: MatchRoom) {
     const bot = this.bots.get(room.id), index = room.index;
     if (!bot || room.phase !== 'question' || bot.asked === index) return;
-    bot.asked = index;
     const { choice, afterMs } = botMove(bot.level, room.id, room.questions[index]!, room.limitMs);
+    bot.asked = index; bot.choice = choice;
     setTimeout(() => room.answer(bot.userId, index, choice), afterMs).unref();
   }
   // Mở trận của giải đấu. Trả về null nếu một trong hai người còn đang đấu trận khác.
@@ -135,7 +135,11 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   }
 
   answer(userId: string, index: number, choice: number) {
-    if (!this.byUser.get(userId)?.answer(userId, index, choice)) throw new ArenaError('Câu này đã đóng');
+    const room = this.byUser.get(userId);
+    if (!room?.answer(userId, index, choice)) throw new ArenaError('Câu này đã đóng');
+    // Người chơi đã trả lời thì máy chốt đáp án sớm, không bắt họ ngồi chờ hết thời gian suy nghĩ của máy.
+    const bot = this.bots.get(room.id);
+    if (bot?.asked === index) { const { choice } = bot; setTimeout(() => room.answer(bot.userId, index, choice), 700 + Math.random() * 1100).unref(); }
   }
   leaveRoom(userId: string) { this.byUser.get(userId)?.leave(userId); }
   connected(userId: string) { this.byUser.get(userId)?.reconnect(userId); this.sync(userId); }

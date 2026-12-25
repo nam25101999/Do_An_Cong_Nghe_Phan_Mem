@@ -1,0 +1,40 @@
+name: Kiểm tra
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &db
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: brain_arena }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U app -d brain_arena" --health-interval 3s --health-retries 20
+    env: { DATABASE_URL: "postgresql://app:app@127.0.0.1:5433/brain_arena" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: *db
+    env: { DATABASE_URL: "postgresql://app:app@127.0.0.1:5433/brain_arena" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: ket-qua-test, path: e2e/results, retention-days: 7 }

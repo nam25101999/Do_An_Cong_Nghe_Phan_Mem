@@ -4,12 +4,25 @@ import type { Difficulty } from '../generated/prisma/client.js';
 import type { FullQuestion } from './question.view.js';
 import { kindOf, pickQuestions, type PoolItem } from './selection.js';
 
+const POOL_MS = 60_000;
+
 @Injectable()
 export class QuestionService {
   constructor(private readonly db: Db) {}
+  // Danh sách câu đang dùng được giữ trong bộ nhớ, vì ván nào mở cũng cần. Quản trị sửa câu hỏi thì gọi changed().
+  private active: { until: number; items: Promise<(PoolItem & { slug: string })[]> } | null = null;
+  changed() { this.active = null; }
+  private async loadActive() {
+    const rows = await this.db.question.findMany({ where: { active: true }, select: { id: true, difficulty: true, text: true, category: { select: { slug: true } } } });
+    return rows.map(({ text, category, ...q }) => ({ ...q, slug: category.slug, kind: kindOf(text) }));
+  }
   async pool(categorySlug?: string | null): Promise<PoolItem[]> {
-    const rows = await this.db.question.findMany({ where: { active: true, ...(categorySlug && { category: { slug: categorySlug } }) }, select: { id: true, difficulty: true, text: true } });
-    return rows.map(({ text, ...q }) => ({ ...q, kind: kindOf(text) }));
+    if (!this.active || this.active.until < Date.now()) {
+      const items = this.loadActive(); this.active = { until: Date.now() + POOL_MS, items };
+      items.catch(() => { if (this.active?.items === items) this.active = null; });
+    }
+    const all = await this.active.items;
+    return categorySlug ? all.filter(q => q.slug === categorySlug) : all;
   }
   async recentIds(userIds: string[]) {
     const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 200 * userIds.length, select: { questionId: true } });

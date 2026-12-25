@@ -1,0 +1,90 @@
+import { audit, expect, login, newPlayer, options, PASSWORD, playMatch, register, test } from './helpers';
+
+test('đăng ký, đăng xuất, sai mật khẩu, đăng nhập lại', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/login\?next=%2Fsettings/);
+  const username = await register(page, 'Lan Chi');
+  await expect(page.getByRole('heading', { name: 'Lan Chi' })).toBeVisible();
+  await page.context().clearCookies();
+  await login(page, `${username}@test.local`, 'sai-mat-khau');
+  await expect(page.locator('#form-error')).toBeVisible();
+  await login(page, `${username}@test.local`);
+  await expect(page).toHaveURL(/dashboard/);
+});
+
+test('chơi đơn đủ 10 câu, tải lại giữa chừng vẫn chơi tiếp, xem kết quả', async ({ page }) => {
+  const problems: string[] = [];
+  await register(page);
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click();
+  await expect(page).toHaveURL(/\/game\//);
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByText(`Câu ${i} trên 10`)).toBeVisible();
+    await options(page).first().click();
+    await expect(page.getByLabel('Đáp án đúng')).toBeVisible();
+    if (i === 1) { await page.waitForTimeout(500); problems.push(...await audit(page, '/game')); await page.setViewportSize({ width: 375, height: 640 }); problems.push(...await audit(page, '/game')); }
+    if (i === 4) { await page.reload(); await expect(page.getByLabel('Đáp án đúng').or(page.getByText('Câu 5 trên 10')).first()).toBeVisible(); }
+    const next = page.getByRole('button', { name: i < 10 ? 'Câu tiếp theo' : 'Xem kết quả' });
+    if (await next.isVisible()) await next.click();
+  }
+  await expect(page).toHaveURL(/\/results\//);
+  await expect(page.getByText(/^\d+\/10$/)).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(1200); // chờ hiệu ứng vào trang xong rồi mới đo độ tương phản
+  problems.push(...await audit(page, '/results'));
+  expect(problems).toEqual([]);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Ván gần đây' })).toBeVisible();
+  await expect(page.locator('a[href^="/results/"]').first()).toBeVisible();
+});
+
+test('ván dở hiện lại ở trang Chơi', async ({ page }) => {
+  await register(page);
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click();
+  await expect(options(page).first()).toBeVisible();
+  await page.goto('/play');
+  await page.getByRole('link', { name: 'Chơi tiếp' }).click();
+  await expect(options(page).first()).toBeVisible();
+});
+
+test('hai người đấu phòng riêng tới hết trận', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const a = await newPlayer(browser, 'Bên Xanh'), b = await newPlayer(browser, 'Bên Đỏ');
+  await a.goto('/arena');
+  await a.getByRole('button', { name: 'Tạo phòng' }).click();
+  const code = (await a.getByLabel(/^Mã phòng \S/).innerText()).trim();
+  await b.goto(`/arena?ma=${code}`);
+  await b.getByRole('button', { name: 'Vào phòng' }).click();
+  await Promise.all([playMatch(a, 0), playMatch(b, 1)]);
+  await a.waitForTimeout(1500);
+  expect(await audit(a, '/arena-results')).toEqual([]);
+  const title = (p: typeof a) => p.getByRole('heading', { level: 1 }).innerText();
+  await expect(a.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
+  await expect(b.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
+  expect([await title(a), await title(b)].sort().join()).toMatch(/^(Chiến thắng!,Thua trận|Hòa,Hòa)$/);
+});
+
+test('đấu tập với máy, không đổi điểm hạng', async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page);
+  await page.goto('/arena');
+  await page.getByRole('button', { name: 'Máy dễ' }).click();
+  await playMatch(page);
+  await expect(page.getByText('Trận với máy không đổi điểm hạng')).toBeVisible();
+  await expect(page.getByText('điểm hạng', { exact: true })).toHaveCount(0);
+});
+
+test('xóa tài khoản: sai mật khẩu thì giữ, đúng thì mất quyền đăng nhập', async ({ page }) => {
+  const username = await register(page);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Xóa tài khoản' }).click();
+  await page.getByLabel('Nhập mật khẩu để xác nhận').fill('sai-mat-khau');
+  await page.getByRole('button', { name: 'Xóa vĩnh viễn' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await page.getByLabel('Nhập mật khẩu để xác nhận').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Xóa vĩnh viễn' }).click();
+  await expect(page).toHaveURL(/\/(login.*)?$/);
+  await login(page, `${username}@test.local`);
+  await expect(page.locator('#form-error')).toBeVisible();
+});

@@ -10,7 +10,7 @@ import { num, timeLeft, type Me, type MissionGroup } from '@/lib/types';
 
 export function Missions() {
   const client = useQueryClient(), { data, error, refetch } = useQuery({ queryKey: ['missions'], queryFn: () => api<MissionGroup[]>('/missions'), staleTime: 0 });
-  const claim = useMutation({ mutationFn: (code: string) => api<{ xp: number; user: Me }>('/missions/claim', { body: { code } }), onSuccess: r => { client.setQueryData(['me'], r.user); play('win'); toast.success(`Bạn nhận được ${r.xp} XP`); }, onError: e => toast.error(e.message), onSettled: () => { void client.invalidateQueries({ queryKey: ['missions'] }); void client.invalidateQueries({ queryKey: ['profile'] }); } });
+  const claim = useMutation({ mutationFn: (code: string) => api<{ xp: number; user: Me }>('/missions/claim', { body: { code } }), onSuccess: r => { client.setQueryData(['me'], r.user); play('win'); toast.success(`Bạn nhận được ${r.xp} XP`); }, onError: e => toast.error(e.message), onSettled: () => { void client.invalidateQueries({ queryKey: ['missions'] }); void client.invalidateQueries({ queryKey: ['profile'] }); void client.invalidateQueries({ queryKey: ['notifications'] }); } });
   if (error) return <Failed error={error} retry={() => void refetch()} />;
   if (!data) return <Loading rows={2} />;
   return <div className="grid gap-4 lg:grid-cols-2">{data.map(g => <section key={g.scope} className="panel p-5"><div className="mb-4 flex items-baseline justify-between gap-3"><h2 className="text-xl font-semibold">{g.scope === 'DAILY' ? 'Nhiệm vụ hôm nay' : 'Nhiệm vụ tuần'}</h2><p className="text-sm text-muted-foreground">Còn {timeLeft(g.resetsAt)}</p></div>

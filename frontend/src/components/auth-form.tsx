@@ -32,6 +32,7 @@ function Form({ register }: { register: boolean }) {
     {error && <p id="form-error" role="alert" className="text-sm text-bad">{error.message}</p>}
     <Button type="submit" size="lg" className="h-11" disabled={submit.isPending}>{submit.isPending && <Loader2 className="animate-spin" />}{register ? 'Tạo tài khoản' : 'Đăng nhập'}</Button>
     <p className="text-center text-sm text-muted-foreground">{register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <Link className="font-semibold text-violet-soft underline underline-offset-4" href={(register ? '/login' : '/register') + query}>{register ? 'Đăng nhập' : 'Tạo tài khoản'}</Link></p>
+    {!register && <p className="text-center text-sm text-muted-foreground">Quên mật khẩu? Nhờ quản trị viên cấp mật khẩu tạm, rồi đổi lại trong Cài đặt.</p>}
   </form>;
 }
 export function AuthPage({ register = false }: { register?: boolean }) {

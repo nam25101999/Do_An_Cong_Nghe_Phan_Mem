@@ -9,6 +9,7 @@
 - **Sinh tồn**: ba mạng, câu hỏi khó dần.
 - **Đấu 1v1**: ghép trận theo điểm hạng, hoặc tạo phòng và mời bạn bằng mã. Xử lý mất kết nối, hết giờ, bỏ cuộc.
 - **Giải đấu** loại trực tiếp 4, 8 hoặc 16 người, trận tự mở khi đến lượt.
+- **Luyện tập với máy** ba trình độ, không đổi điểm hạng.
 - XP, cấp độ, bậc hạng Elo, thành tựu, chuỗi ngày, nhiệm vụ ngày và tuần, mùa giải theo tháng.
 - Bảng xếp hạng tuần, mùa, toàn cầu và điểm hạng.
 - **Quản trị**: thống kê, câu hỏi, báo lỗi từ người chơi, chủ đề, người chơi, giải đấu, theo dõi hệ thống.
@@ -19,6 +20,7 @@
 | --- | --- |
 | `frontend/` | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
 | `backend/` | NestJS, Prisma, PostgreSQL, Socket.IO, Redis (bộ nhớ đệm, không bắt buộc) |
+| `e2e/` | Playwright và axe: luồng chính, tràn khung và trợ năng ở bốn cỡ màn hình |
 
 ## Chạy trên máy
 
@@ -41,6 +43,7 @@ Muốn thử đấu 1v1 trên một máy, mở `http://localhost:5173` và `http
 | Lệnh | Việc |
 | --- | --- |
 | `npm test` | Test máy chủ, cần PostgreSQL đang chạy. Dùng database riêng, không đụng dữ liệu của bạn |
+| `npm run e2e` | Test giao diện trên Chrome, tự dựng bản production ở cổng 5183 và 4100 với database riêng |
 | `npm run typecheck` / `npm run lint` | Kiểm tra kiểu dữ liệu / ESLint |
 | `npm run build` rồi `npm start` | Bản production |
 | `npm run db:migrate -w backend` | Tạo migration sau khi sửa `schema.prisma` |
@@ -55,5 +58,7 @@ Muốn thử đấu 1v1 trên một máy, mở `http://localhost:5173` và `http
 ## Giới hạn hiện tại
 
 Trận 1v1 đang diễn ra nằm trong bộ nhớ của một tiến trình máy chủ. Khởi động lại máy chủ thì trận dở dang bị hủy (không tính điểm), và chưa chạy được nhiều máy chủ song song cho phần đấu.
+
+Một tiến trình máy chủ phục vụ khoảng 250 yêu cầu mỗi giây trên máy phát triển. Cách đo và số liệu nằm trong `IMPROVEMENTS.md`.
 
 Khi đưa lên mạng, proxy ngoài cùng (nginx, Caddy…) phải tự ghi đè `X-Forwarded-For`, nếu không giới hạn theo IP có thể bị né. Tình trạng và lỗi còn tồn tại nằm trong `PROJECT_STATUS.md` và `BUGS.md`.
