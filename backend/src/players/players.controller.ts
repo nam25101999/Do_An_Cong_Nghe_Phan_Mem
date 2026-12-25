@@ -15,8 +15,9 @@ import { publicMe, publicPlayer } from './player.view.js';
 
 export const AVATARS = ['fox', 'owl', 'tiger', 'panda', 'whale', 'dragon', 'cat', 'robot', 'lion', 'wolf', 'unicorn', 'octopus', 'eagle', 'shark', 'turtle', 'bee'] as const;
 const profileBody = z.object({ displayName, avatar: z.enum(AVATARS), frame: z.enum(FRAME_CODES).optional() });
-const boardQuery = z.object({ period: z.enum(['all', 'week', 'season', 'rating']).default('all') });
+const boardQuery = z.object({ period: z.enum(['all', 'week', 'season', 'rating']).default('all'), friends: z.enum(['0', '1']).default('0').transform(v => v === '1') });
 const TOP = 50;
+const ranked = <T extends { score: number }>(rows: T[]) => rows.map(r => ({ rank: 1 + rows.findIndex(x => x.score === r.score), ...r }));
 
 @Controller()
 export class PlayersController {
@@ -24,22 +25,24 @@ export class PlayersController {
 
   @Get('frames') frames(@Me() me: User) { return framesFor(me); }
 
+  // friends=1: chỉ xếp hạng mình với bạn bè. Bằng điểm thì đồng hạng, giống cách tính hạng của riêng mình.
   @Get('leaderboard')
-  async leaderboard(@Me() me: User, @Query(new Zod(boardQuery)) { period }: z.output<typeof boardQuery>) {
+  async leaderboard(@Me() me: User, @Query(new Zod(boardQuery)) { period, friends }: z.output<typeof boardQuery>) {
+    const ids = friends ? [me.id, ...await this.friends.ids(me.id)] : null;
+    const load = <T>(key: string, run: () => Promise<T>) => (ids ? run() : this.cache.remember(`board:${key}`, 10, run)); // bảng riêng của từng người thì không lưu đệm
     if (period === 'rating') {
-      const played = { banned: false, OR: [{ wins: { gt: 0 } }, { losses: { gt: 0 } }, { draws: { gt: 0 } }] };
-      const entries = await this.cache.remember('board:rating', 10, async () =>
-        (await this.db.user.findMany({ where: played, orderBy: [{ rating: 'desc' }, { wins: 'desc' }, { id: 'asc' }], take: TOP })).map((u, i) => ({ rank: i + 1, ...publicPlayer(u), score: u.rating })));
-      const ranked = me.wins + me.losses + me.draws > 0;
-      return { entries, me: ranked ? { rank: 1 + await this.db.user.count({ where: { ...played, rating: { gt: me.rating } } }), score: me.rating } : null };
+      const played = { banned: false, OR: [{ wins: { gt: 0 } }, { losses: { gt: 0 } }, { draws: { gt: 0 } }], ...(ids && { id: { in: ids } }) };
+      const entries = await load('rating', async () =>
+        ranked((await this.db.user.findMany({ where: played, orderBy: [{ rating: 'desc' }, { wins: 'desc' }, { id: 'asc' }], take: TOP })).map(u => ({ ...publicPlayer(u), score: u.rating }))));
+      const fought = me.wins + me.losses + me.draws > 0;
+      return { entries, me: fought ? { rank: 1 + await this.db.user.count({ where: { ...played, rating: { gt: me.rating } } }), score: me.rating } : null };
     }
-    const key = period === 'week' ? weekKey(new Date()) : period === 'season' ? seasonKey(new Date()) : 'ALL';
+    const key = period === 'week' ? weekKey(new Date()) : period === 'season' ? seasonKey(new Date()) : 'ALL', where = { period: key, user: { banned: false }, ...(ids && { userId: { in: ids } }) };
     const [entries, mine] = await Promise.all([
-      this.cache.remember(`board:${key}`, 10, async () => (await this.db.ranking.findMany({ where: { period: key, user: { banned: false } }, orderBy: [{ score: 'desc' }, { userId: 'asc' }], take: TOP, include: { user: true } }))
-        .map((r, i) => ({ rank: i + 1, ...publicPlayer(r.user), score: r.score }))),
+      load(key, async () => ranked((await this.db.ranking.findMany({ where, orderBy: [{ score: 'desc' }, { userId: 'asc' }], take: TOP, include: { user: true } })).map(r => ({ ...publicPlayer(r.user), score: r.score })))),
       this.db.ranking.findUnique({ where: { userId_period: { userId: me.id, period: key } } }),
     ]);
-    return { entries, me: mine && { rank: 1 + await this.db.ranking.count({ where: { period: key, score: { gt: mine.score }, user: { banned: false } } }), score: mine.score } };
+    return { entries, me: mine && { rank: 1 + await this.db.ranking.count({ where: { ...where, score: { gt: mine.score } } }), score: mine.score } };
   }
 
   @Get('achievements')

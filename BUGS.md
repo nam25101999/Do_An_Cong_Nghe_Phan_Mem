@@ -9,6 +9,8 @@
 
 ## Đã sửa
 
+- Hai người bạn cùng bấm mời đấu thì cả hai không nhận lời được, vì ai cũng đang ở phòng của mình.
+- Người bằng điểm thấy hạng của mình khác với hạng ghi trên bảng.
 - Tỉ lệ đúng ở tổng quan và theo chủ đề tính cả ván chưa xong.
 - Lời mời kết bạn từ người lạ làm đầy danh sách của người nhận.
 - Trang đấu trường bị sập khi vào trận giải đấu hoặc trận với máy, do các trận này không có mã phòng.

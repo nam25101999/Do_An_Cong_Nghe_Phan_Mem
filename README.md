@@ -9,7 +9,7 @@
 - **Sinh tồn**: ba mạng, câu hỏi khó dần.
 - **Đấu 1v1**: ghép trận theo điểm hạng, hoặc tạo phòng và mời bạn bằng mã. Xử lý mất kết nối, hết giờ, bỏ cuộc.
 - **Giải đấu** loại trực tiếp 4, 8 hoặc 16 người, trận tự mở khi đến lượt.
-- **Bạn bè**: kết bạn, xem ai đang trực tuyến và vừa chơi gì, mời thẳng vào phòng đấu.
+- **Bạn bè**: kết bạn, xem ai đang trực tuyến và vừa chơi gì, mời thẳng vào phòng đấu, có bảng xếp hạng riêng.
 - **Câu trí nhớ**: hình hiện vài giây rồi biến mất. Máy chủ giữ nhịp, trả lời sớm bị từ chối.
 - **Khung avatar** mở bằng thành tích thật.
 - **Luyện tập với máy** ba trình độ, không đổi điểm hạng.

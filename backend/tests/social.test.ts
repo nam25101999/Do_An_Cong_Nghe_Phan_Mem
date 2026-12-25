@@ -49,6 +49,21 @@ test('mời bạn vào phòng: phải là bạn, đang trực tuyến và mình 
   assert.equal((await sa.emitWithAck('room:invite', { username: 'moi_b' })).ok, false, 'mời dồn dập bị chặn');
   assert.deepEqual(await got, { code, from: 'Người moi_a' }); assert.equal((await sb.emitWithAck('room:join', { code })).ok, true); await sa.emitWithAck('room:leave');
 });
+test('hai người mời nhau cùng lúc: nhận lời thì phòng của mình tự đóng', async () => {
+  const [a, b] = [await t.player('cheo_a'), await t.player('cheo_b')], [sa, sb] = [await online(a.cookie), await online(b.cookie)];
+  const mine = (await sa.emitWithAck('room:create')).data.code, theirs = (await sb.emitWithAck('room:create')).data.code;
+  assert.equal((await sb.emitWithAck('room:join', { code: 'KHONG1' })).ok, false); assert.equal((await sa.emitWithAck('room:join', { code: theirs })).ok, true, 'mã sai không làm mất phòng của b');
+  assert.equal((await sb.emitWithAck('room:join', { code: mine })).ok, false, 'phòng cũ của a đã đóng');
+  assert.equal((await sa.emitWithAck('room:create')).ok, false, 'đang trong trận thì không rời đi bằng cách mở phòng khác'); await sa.emitWithAck('room:leave');
+});
+test('bảng xếp hạng bạn bè: chỉ có mình và bạn, bằng điểm thì đồng hạng', async () => {
+  const [a, b, c, x] = [await t.player('bxh_a'), await t.player('bxh_b'), await t.player('bxh_c'), await t.player('bxh_la')];
+  for (const f of [b, c]) { await a.post('/friends', { username: f === b ? 'bxh_b' : 'bxh_c' }); await f.post('/friends/bxh_a/accept'); }
+  await t.db.ranking.createMany({ data: [[a, 500], [b, 900], [c, 500], [x, 9000]].map(([p, score]) => ({ userId: (p as typeof a).id, period: 'ALL', score: score as number })) });
+  const board = (await a.get('/leaderboard?period=all&friends=1')).body;
+  assert.deepEqual(board.entries.map((e: any) => [e.username, e.rank]).sort(), [['bxh_a', 2], ['bxh_b', 1], ['bxh_c', 2]]); assert.deepEqual(board.me, { rank: 2, score: 500 });
+  assert.ok(names((await a.get('/leaderboard?period=all')).body.entries).includes('bxh_la')); assert.deepEqual((await a.get('/leaderboard?period=rating&friends=1')).body, { entries: [], me: null });
+});
 test('khung avatar: chỉ dùng được khung đã mở', async () => {
   const p = await t.player('khung'), save = (frame: string) => p.call('PATCH', '/players/me', { displayName: 'Khung', avatar: 'bee', frame });
   assert.deepEqual((await p.get('/frames')).body.filter((f: any) => f.unlocked).map((f: any) => f.code), ['rank']);

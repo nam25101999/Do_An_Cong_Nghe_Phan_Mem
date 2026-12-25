@@ -94,9 +94,12 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   async joinRoom(userId: string, code: string) {
     const card = await this.card(userId), room = [...this.rooms.values()].find(r => r.code === code.trim().toUpperCase());
     if (!room || room.over) throw new ArenaError('Không tìm thấy phòng này, bạn kiểm tra lại mã nhé');
-    if (this.byUser.get(userId) === room) return this.sync(userId);
-    this.assertFree(userId);
+    const own = this.byUser.get(userId);
+    if (own === room) return this.sync(userId);
     if (room.phase !== 'waiting' || room.players.size >= 2) throw new ArenaError('Phòng này đã đủ người');
+    // Đang ngồi một mình trong phòng của mình mà nhận lời mời thì đóng phòng đó, để hai người mời nhau cùng lúc không bị kẹt.
+    if (own?.code && own.phase === 'waiting' && own.players.size === 1) this.close(own);
+    this.assertFree(userId);
     this.queue.remove(userId);
     this.byUser.set(userId, room);
     room.join(card);

@@ -1,5 +1,5 @@
 'use client';
-import { Check, Swords, UserPlus, X } from 'lucide-react';
+import { Check, Swords, Trophy, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ export default function FriendsPage() {
   const code = state?.match?.phase === 'waiting' ? state.match.code : null;
   // Mời đấu: chưa có phòng thì tạo phòng trước rồi mời vào.
   const duel = async (f: Friends['friends'][number]) => { setBusy(true); if ((code || await send('room:create')) && await send('room:invite', { username: f.username })) router.push('/arena'); setBusy(false); };
-  return <><PageHead title="Bạn bè">Thấy bạn bè đang chơi gì, ai đang trực tuyến và mời họ đấu.</PageHead>
+  return <><PageHead title="Bạn bè" action={<Button asChild variant="outline"><Link href="/leaderboard?ban-be=1"><Trophy />Xếp hạng bạn bè</Link></Button>}>Thấy bạn bè đang chơi gì, ai đang trực tuyến và mời họ đấu.</PageHead>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><div className="grid gap-6">
       <form className="panel grid gap-2 p-5" onSubmit={e => { e.preventDefault(); mutate({ action: 'add', username: name }, { onSuccess: () => setName('') }); }}><Label htmlFor="friend">Thêm bạn bằng tên đăng nhập</Label><div className="flex gap-2"><Input id="friend" value={name} onChange={e => setName(e.target.value)} maxLength={21} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="minhanh" className="h-11" /><Button type="submit" className="h-11" disabled={isPending || !name.trim()}><UserPlus />Mời</Button></div><p className="text-sm text-muted-foreground">Tên đăng nhập của bạn là <strong className="text-foreground">{me.username}</strong>.</p></form>
       {error ? <Failed error={error} retry={() => void refetch()} /> : !data ? <Loading /> : <>

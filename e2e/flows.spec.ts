@@ -113,6 +113,10 @@ test('kết bạn rồi mời đấu', async ({ browser }) => {
   await b.getByRole('button', { name: 'Chấp nhận' }).click(); // lời mời hiện ra không cần tải lại trang
   await expect(a.getByRole('button', { name: 'Mời đấu' })).toBeVisible(); await a.waitForTimeout(800);
   expect(await audit(a, '/friends-full')).toEqual([]);
+  await a.getByRole('link', { name: 'Xếp hạng bạn bè' }).click();
+  await expect(a.getByRole('button', { name: 'Bạn bè', exact: true })).toHaveAttribute('aria-pressed', 'true'); await expect(a.getByText('Bạn và bạn bè chưa có điểm trên bảng này')).toBeVisible();
+  await a.waitForTimeout(500); expect(await audit(a, '/leaderboard-friends')).toEqual([]);
+  await a.goto('/friends'); await b.goto('/arena'); await b.getByRole('button', { name: 'Tạo phòng' }).click(); await expect(b.getByRole('heading', { name: 'Phòng của bạn' })).toBeVisible(); // b cũng đang mở phòng riêng mà vẫn nhận lời được
   await a.getByRole('button', { name: 'Mời đấu' }).click();
   await b.getByRole('button', { name: 'Vào phòng' }).click();
   await Promise.all([a, b].map(p => expect(p).toHaveURL(/arena\/match/)));
