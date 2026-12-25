@@ -27,8 +27,8 @@ export class ProgressService {
       ...(g.mode === 'DAILY' && { dailyCompleted: { increment: 1 } }),
       ...(g.mode === 'RANKED' && g.result && { [{ WIN: 'wins', LOSE: 'losses', DRAW: 'draws' }[g.result]]: { increment: 1 }, rating: Math.max(0, u.rating + (g.ratingDelta ?? 0)) }),
     } });
-    // Phòng riêng không tính bảng xếp hạng, tránh hai tài khoản tự cày điểm cho nhau.
-    if (g.mode !== 'PRIVATE' && g.score > 0)
+    // Phòng riêng và trận với máy không tính bảng xếp hạng, tránh tự cày điểm.
+    if (g.mode !== 'PRIVATE' && g.mode !== 'PRACTICE' && g.score > 0)
       for (const period of ['ALL', weekKey(g.at), seasonKey(g.at)])
         await tx.ranking.upsert({ where: { userId_period: { userId, period } }, create: { userId, period, score: g.score }, update: { score: { increment: g.score } } });
 

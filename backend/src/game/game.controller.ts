@@ -6,6 +6,7 @@ import { Db } from '../core/db.service.js';
 import { dayKey } from '../core/time.js';
 import { Zod } from '../core/zod.pipe.js';
 import type { User } from '../generated/prisma/client.js';
+import { REAL_USER } from '../players/system-user.js';
 import { GameService } from './game.service.js';
 import { QuestionService } from './question.service.js';
 import { askView, revealView } from './question.view.js';
@@ -33,8 +34,11 @@ export class GameController {
   }
   @Public() @Get('sample')
   async getSample() {
-    const [id, questions, players, matches] = await Promise.all([this.sample(), this.db.question.count({ where: { active: true } }), this.db.user.count(), this.db.gameSession.count({ where: { status: 'FINISHED' } })]);
-    return { question: askView('sample', await this.questions.get(id)), stats: { questions, players, games: matches } };
+    const [id, stats] = await Promise.all([this.sample(), this.cache.remember('home:stats', 60, async () => {
+      const [questions, players, games] = await Promise.all([this.db.question.count({ where: { active: true } }), this.db.user.count({ where: REAL_USER }), this.db.gameSession.count({ where: { status: 'FINISHED' } })]);
+      return { questions, players, games };
+    })]);
+    return { question: askView('sample', await this.questions.get(id)), stats };
   }
   @Public() @Post('sample') @HttpCode(200)
   async checkSample(@Body(new Zod(sampleBody)) body: z.output<typeof sampleBody>) {
@@ -47,6 +51,7 @@ export class GameController {
   start(@Me() me: User, @Body(new Zod(startBody)) b: z.output<typeof startBody>) {
     return b.mode === 'DAILY' ? this.games.startDaily(me.id) : b.mode === 'ENDLESS' ? this.games.startEndless(me.id) : this.games.startSolo(me.id, b.category, b.difficulty);
   }
+  @Get('games/unfinished') unfinished(@Me() me: User) { return this.games.unfinished(me.id); }
   @Get('games/:id') state(@Me() me: User, @Id() id: string) { return this.games.state(me.id, id); }
   @Post('games/:id/answer') @HttpCode(200)
   answer(@Me() me: User, @Id() id: string, @Body(new Zod(answerBody)) b: z.output<typeof answerBody>) { return this.games.answer(me.id, id, b.index, b.choice); }

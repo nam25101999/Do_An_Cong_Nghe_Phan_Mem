@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Difficulty } from '../generated/prisma/client.js';
 
-export interface PoolItem { id: number; difficulty: Difficulty }
+export interface PoolItem { id: number; difficulty: Difficulty; kind?: string }
 export type Random = () => number;
 export const LEVELS: Difficulty[] = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const MIX: Difficulty[] = ['EASY', 'EASY', 'EASY', 'MEDIUM', 'MEDIUM', 'MEDIUM', 'HARD', 'HARD', 'HARD', 'EXPERT'];
@@ -11,22 +11,24 @@ export function shuffled<T>(list: readonly T[], random: Random = Math.random): T
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
   return out;
 }
-// Chọn một câu: đúng độ khó, chưa gặp gần đây; thiếu thì nới dần điều kiện. used: các câu đã có trong ván này.
-export function pickOne(pool: readonly PoolItem[], want: Difficulty, used: ReadonlySet<number>, recent: ReadonlySet<number>, random: Random = Math.random): PoolItem | undefined {
+// Dạng câu hỏi, suy từ mấy chữ đầu sau khi bỏ tên riêng, số và ký hiệu: “Số tiếp theo của dãy 2, 4…” và “Số tiếp theo của dãy 3, 9…” là cùng dạng.
+export const kindOf = (text: string) => text.replace(/“[^”]*”/g, ' ').split(/\s+/).map(w => w.replace(/[.,:;?!…]+$/, '')).filter(w => /^\p{Ll}+$/u.test(w)).slice(0, 3).join(' ');
+// Chọn một câu: đúng độ khó, chưa gặp gần đây, khác dạng với các câu trước; thiếu thì nới dần điều kiện. used: các câu đã có trong ván này.
+export function pickOne(pool: readonly PoolItem[], want: Difficulty, used: ReadonlySet<number>, recent: ReadonlySet<number>, random: Random = Math.random, kinds: ReadonlySet<string | undefined> = new Set()): PoolItem | undefined {
   const gap = (q: PoolItem) => Math.abs(LEVELS.indexOf(q.difficulty) - LEVELS.indexOf(want));
   const free = pool.filter(q => !used.has(q.id));
   if (!free.length) return undefined;
   const nearest = Math.min(...free.map(gap)), close = free.filter(q => gap(q) === nearest), fresh = close.filter(q => !recent.has(q.id));
-  const from = fresh.length ? fresh : close;
+  const known = fresh.length ? fresh : close, varied = known.filter(q => !q.kind || !kinds.has(q.kind)), from = varied.length ? varied : known;
   return from[Math.floor(random() * from.length)];
 }
 // Không chọn độ khó thì trộn từ dễ đến khó.
 export function pickQuestions(pool: readonly PoolItem[], count: number, difficulty?: Difficulty | null, recent: ReadonlySet<number> = new Set(), random: Random = Math.random): number[] {
-  const used = new Set<number>();
+  const used = new Set<number>(), kinds = new Set<string | undefined>();
   for (let i = 0; i < count; i++) {
-    const q = pickOne(pool, difficulty ?? MIX[Math.floor(i * MIX.length / count)]!, used, recent, random);
+    const q = pickOne(pool, difficulty ?? MIX[Math.floor(i * MIX.length / count)]!, used, recent, random, kinds);
     if (!q) break;
-    used.add(q.id);
+    used.add(q.id); kinds.add(q.kind);
   }
   return [...used];
 }

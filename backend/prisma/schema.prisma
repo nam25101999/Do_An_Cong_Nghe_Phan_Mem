@@ -37,6 +37,7 @@ enum MatchType {
   RANKED
   PRIVATE
   TOURNAMENT
+  PRACTICE // luyện tập với máy: không tính điểm hạng và bảng xếp hạng
 }
 
 enum MatchStatus {

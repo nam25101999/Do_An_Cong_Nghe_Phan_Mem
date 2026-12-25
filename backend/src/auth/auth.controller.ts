@@ -18,6 +18,7 @@ const registerBody = z.object({
 });
 const loginBody = z.object({ email, password: z.string().min(1, 'Bạn chưa nhập mật khẩu').max(128) });
 const passwordBody = z.object({ current: z.string().min(1, 'Bạn chưa nhập mật khẩu hiện tại').max(128), next: password });
+const deleteBody = z.object({ password: z.string().min(1, 'Bạn chưa nhập mật khẩu').max(128) });
 const LIMIT = { default: { limit: config.NODE_ENV === 'test' ? 1000 : 10, ttl: 60_000 } };
 
 @Controller('auth')
@@ -45,6 +46,12 @@ export class AuthController {
   async changePassword(@Me() user: User, @Body(new Zod(passwordBody)) body: z.output<typeof passwordBody>, @Res({ passthrough: true }) res: Response) {
     await this.auth.changePassword(user, body.current, body.next);
     return this.signIn(user, res); // các thiết bị khác bị đăng xuất
+  }
+  @Throttle(LIMIT) @Post('delete') @HttpCode(200)
+  async deleteAccount(@Me() user: User, @Body(new Zod(deleteBody)) { password }: z.output<typeof deleteBody>, @Res({ passthrough: true }) res: Response) {
+    await this.auth.deleteAccount(user, password);
+    res.clearCookie(COOKIE, { path: '/' });
+    return { ok: true };
   }
   private async signIn(user: User, res: Response) {
     res.cookie(COOKIE, await this.auth.openSession(user.id), { httpOnly: true, sameSite: 'lax', secure: config.WEB_ORIGIN[0]!.startsWith('https:'), path: '/', maxAge: SESSION_MS });

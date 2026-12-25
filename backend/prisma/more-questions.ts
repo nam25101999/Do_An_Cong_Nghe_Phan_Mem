@@ -73,7 +73,7 @@ export const MORE: Record<string, Record<Difficulty, Row[]>> = {
       ['Công thức hóa học của muối ăn là gì?', ['NaCl', 'KCl', 'H₂O', 'CaCO₃'], 'Muối ăn là natri clorua, NaCl.'],
       ['Bộ xương người trưởng thành có bao nhiêu xương?', ['206', '186', '250', '312'], 'Trẻ sơ sinh có nhiều hơn, một số xương liền lại khi lớn lên còn 206.'],
       ['Ai vẽ bức tranh Mona Lisa?', ['Leonardo da Vinci', 'Michelangelo', 'Vincent van Gogh', 'Pablo Picasso'], 'Leonardo da Vinci vẽ Mona Lisa đầu thế kỷ 16.'],
-      ['Phố cổ nào ở Quảng Nam là Di sản văn hóa thế giới?', ['Hội An', 'Đồng Văn', 'Phố Hiến', 'Bao Vinh'], 'Đô thị cổ Hội An được UNESCO công nhận năm 1999.'],
+      ['Phố cổ nào của Việt Nam là Di sản văn hóa thế giới từ năm 1999?', ['Hội An', 'Đồng Văn', 'Phố Hiến', 'Bao Vinh'], 'UNESCO công nhận đô thị cổ Hội An năm 1999.'],
     ],
     HARD: [
       ['Cuộc khởi nghĩa Hai Bà Trưng nổ ra năm nào?', ['Năm 40', 'Năm 248', 'Năm 542', 'Năm 722'], 'Hai Bà Trưng khởi nghĩa năm 40, chống lại nhà Đông Hán.'],

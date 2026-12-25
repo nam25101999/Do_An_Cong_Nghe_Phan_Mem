@@ -23,12 +23,19 @@ export class GameService {
     return this.open(userId, { mode: 'ENDLESS', lives: ENDLESS_LIVES, questionIds: await this.questions.choose(1, { difficulty: 'EASY', userIds: [userId] }) });
   }
   private async open(userId: string, data: Pick<GameSession, 'mode' | 'questionIds'> & Partial<GameSession>) {
-    // Mỗi người chỉ có một ván đơn đang chạy; ván bỏ dở được đóng lại, không tính điểm.
+    // Mỗi người chỉ có một ván đang chạy. Lượt sinh tồn dở được chốt điểm, ván chơi đơn dở thì bỏ.
+    for (const run of await this.db.gameSession.findMany({ where: { userId, status: 'ACTIVE', mode: 'ENDLESS' }, select: { id: true } })) await this.quit(userId, run.id);
     const [, session] = await this.db.$transaction([
       this.db.gameSession.updateMany({ where: { userId, status: 'ACTIVE', mode: { not: 'DAILY' } }, data: { status: 'ABANDONED', questionStartedAt: null } }),
       this.db.gameSession.create({ data: { ...data, userId, questionStartedAt: new Date() } }),
     ]);
     return this.view(session);
+  }
+
+  // Ván chơi đơn hoặc sinh tồn đang dở, để người chơi vào lại được.
+  async unfinished(userId: string) {
+    const s = await this.db.gameSession.findFirst({ where: { userId, status: 'ACTIVE', mode: { not: 'DAILY' } }, orderBy: { createdAt: 'desc' } });
+    return { game: s && { id: s.id, mode: s.mode, score: s.score, index: s.currentIndex, total: s.mode === 'ENDLESS' ? null : s.questionIds.length, lives: s.lives, startedAt: s.createdAt } };
   }
 
   // Bộ câu hỏi của ngày được tạo khi có người đầu tiên cần đến; mọi người dùng chung.
@@ -104,9 +111,9 @@ export class GameService {
     if (s.questionStartedAt) return this.view(s); // đã sang câu mới, ví dụ do mở hai tab
     const questionIds = [...s.questionIds], index = s.currentIndex + 1;
     if (s.mode === 'ENDLESS' && !questionIds[index]) {
-      const pool = await this.questions.pool(), recent = await this.questions.recentIds([userId]), want = endlessDifficulty(index);
+      const pool = await this.questions.pool(), last = new Set(questionIds.slice(-6)), kinds = new Set(pool.filter(q => last.has(q.id)).map(q => q.kind)), recent = await this.questions.recentIds([userId]), want = endlessDifficulty(index);
       // Hết ngân hàng câu hỏi thì cho lặp lại, trừ các câu vừa gặp.
-      const q = pickOne(pool, want, new Set(questionIds), recent) ?? pickOne(pool, want, new Set(questionIds.slice(-20)), recent) ?? pool[0];
+      const q = pickOne(pool, want, new Set(questionIds), recent, Math.random, kinds) ?? pickOne(pool, want, new Set(questionIds.slice(-20)), recent) ?? pool[0];
       if (!q) throw new ConflictException('Ngân hàng câu hỏi đang trống');
       questionIds.push(q.id);
     }

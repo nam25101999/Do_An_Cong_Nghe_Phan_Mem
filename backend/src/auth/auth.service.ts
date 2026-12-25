@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, UnauthorizedExceptio
 import { createHash, randomBytes } from 'node:crypto';
 import { Db } from '../core/db.service.js';
 import type { User } from '../generated/prisma/client.js';
+import { deletedUsername } from '../players/system-user.js';
 import { Attempts } from './attempts.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -55,6 +56,32 @@ export class AuthService {
     if (!token) return null;
     const session = await this.db.loginSession.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
     return session && session.expiresAt > new Date() && !session.user.banned ? session.user : null;
+  }
+  // Quản trị viên cấp mật khẩu tạm khi người chơi quên; các thiết bị cũ bị đăng xuất.
+  async resetPassword(userId: string) {
+    const password = randomBytes(9).toString('base64url');
+    await this.db.$transaction([
+      this.db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(password) } }),
+      this.db.loginSession.deleteMany({ where: { userId } }),
+    ]);
+    this.onRevoked(userId);
+    return password;
+  }
+  // Xóa thông tin cá nhân nhưng giữ lại bản ghi vô danh, để lịch sử đấu của đối thủ không bị hỏng.
+  async deleteAccount(user: User, password: string) {
+    if (user.role === 'ADMIN') throw new ForbiddenException('Tài khoản quản trị không tự xóa được, hãy nhờ quản trị viên khác bỏ quyền trước');
+    const key = `password:${user.id}`, userId = user.id;
+    this.attempts.take(key, TRIES, TRY_WINDOW);
+    if (!await verifyPassword(password, user.passwordHash)) throw new ForbiddenException('Mật khẩu không đúng');
+    this.attempts.clear(key);
+    const username = deletedUsername(userId);
+    await this.db.$transaction([
+      this.db.user.update({ where: { id: userId }, data: { username, email: `${userId}@da-xoa.invalid`, displayName: 'Người chơi đã xóa', avatar: 'fox', passwordHash: '!', banned: true } }),
+      this.db.loginSession.deleteMany({ where: { userId } }), this.db.ranking.deleteMany({ where: { userId } }), this.db.missionProgress.deleteMany({ where: { userId } }),
+      this.db.questionReport.updateMany({ where: { userId }, data: { note: '' } }),
+      this.db.tournamentEntry.deleteMany({ where: { userId, tournament: { status: 'OPEN' } } }),
+    ]);
+    this.onRevoked(userId);
   }
   async changePassword(user: User, current: string, next: string) {
     const key = `password:${user.id}`;

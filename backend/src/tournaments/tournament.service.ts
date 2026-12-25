@@ -57,8 +57,12 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     return this.detail(me, id);
   }
   async leave(me: User, id: string) {
-    const gone = await this.db.tournamentEntry.deleteMany({ where: { tournamentId: id, userId: me.id, tournament: { status: 'OPEN' } } });
-    if (!gone.count) throw new ConflictException('Giải đã bắt đầu nên không rút tên được nữa');
+    await this.db.$transaction(async tx => {
+      // Cùng khóa với lúc bắt đầu giải, để không ai rút tên khi nhánh đấu đang được xếp.
+      await tx.$queryRaw`SELECT 1 FROM "Tournament" WHERE id = ${id}::uuid FOR UPDATE`;
+      const gone = await tx.tournamentEntry.deleteMany({ where: { tournamentId: id, userId: me.id, tournament: { status: 'OPEN', startsAt: { gt: new Date() } } } });
+      if (!gone.count) throw new ConflictException('Giải đã bắt đầu nên không rút tên được nữa');
+    });
     return this.detail(me, id);
   }
   create(data: { name: string; size: number; startsAt: Date }) {

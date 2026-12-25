@@ -3,10 +3,12 @@ import { WebSocketGateway, WebSocketServer, type OnGatewayConnection, type OnGat
 import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 import { AuthService, readCookie } from '../auth/auth.service.js';
+import { BOT_LEVELS } from './bot.js';
 import { ArenaError, ArenaService } from './arena.service.js';
 
 type Ack = (reply: { ok: true; data?: unknown } | { ok: false; error: string }) => void;
 const answer = z.object({ index: z.number().int().min(0).max(50), choice: z.number().int().min(0).max(5) });
+const practice = z.object({ level: z.enum(BOT_LEVELS).default('NORMAL') });
 const join = z.object({ code: z.string().trim().min(4).max(10) });
 
 @WebSocketGateway()
@@ -49,6 +51,7 @@ export class ArenaGateway implements OnGatewayInit, OnGatewayConnection {
     on('queue:leave', () => arena.leaveQueue(userId));
     on('room:create', () => arena.createRoom(userId));
     on('room:join', body => arena.joinRoom(userId, join.parse(body).code));
+    on('practice:start', body => arena.startPractice(userId, practice.parse(body ?? {}).level));
     on('room:leave', () => arena.leaveRoom(userId));
     on('match:answer', body => { const { index, choice } = answer.parse(body); arena.answer(userId, index, choice); });
     socket.on('disconnect', () => { if (!arena.isOnline(userId)) arena.disconnected(userId); });

@@ -1,6 +1,7 @@
-// Ngân hàng câu hỏi gốc: 120 câu viết tay, thêm các câu trong more-questions.ts.
+// Ngân hàng câu hỏi gốc: 120 câu viết tay ở đây, cộng với more-questions.ts, extra-questions.ts và knowledge-questions.ts.
 // Mỗi câu: [đề bài, [ĐÁP ÁN ĐÚNG, sai, sai, sai], giải thích, hình?]. Lệnh seed tự đổi vị trí đáp án đúng.
 import type { Difficulty } from '../src/generated/prisma/client.js';
+import { EXTRA } from './extra-questions.js';
 import { MORE } from './more-questions.js';
 
 export type Row = [text: string, options: [string, string, string, string], explanation: string, figure?: string];
@@ -153,7 +154,7 @@ const BASE: Bank[] = [
       ['Ký hiệu hóa học của vàng là gì?', ['Au', 'Ag', 'Fe', 'Cu'], 'Au bắt nguồn từ tên Latinh “aurum”. Ag là bạc.'],
       ['Chiến thắng Điện Biên Phủ diễn ra năm nào?', ['1954', '1945', '1975', '1968'], 'Chiến dịch Điện Biên Phủ kết thúc thắng lợi ngày 7 tháng 5 năm 1954.'],
       ['Đại dương nào lớn nhất thế giới?', ['Thái Bình Dương', 'Đại Tây Dương', 'Ấn Độ Dương', 'Bắc Băng Dương'], 'Thái Bình Dương chiếm khoảng một phần ba diện tích bề mặt Trái Đất.'],
-      ['Hang động tự nhiên lớn nhất thế giới nằm ở Việt Nam tên là gì?', ['Sơn Đoòng', 'Phong Nha', 'Sửng Sốt', 'Thiên Đường'], 'Hang Sơn Đoòng ở Quảng Bình được ghi nhận là hang có thể tích lớn nhất thế giới.'],
+      ['Hang động tự nhiên lớn nhất thế giới nằm ở Việt Nam tên là gì?', ['Sơn Đoòng', 'Phong Nha', 'Sửng Sốt', 'Thiên Đường'], 'Hang Sơn Đoòng trong Vườn quốc gia Phong Nha – Kẻ Bàng được ghi nhận là hang có thể tích lớn nhất thế giới.'],
       ['Khí nào chiếm tỉ lệ lớn nhất trong không khí?', ['Nitơ', 'Oxy', 'Cacbonic', 'Hydro'], 'Nitơ chiếm khoảng 78%, oxy khoảng 21%.'],
     ],
     HARD: [
@@ -174,11 +175,10 @@ const BASE: Bank[] = [
     ] },
 ];
 
-// Câu viết tay ở trên cộng với câu ở more-questions.ts.
 export const BANK: Bank[] = BASE.map(c => {
-  const more = MORE[c.slug]!, seen = new Set<string>();
+  const more = MORE[c.slug]!, extra = EXTRA[c.slug]!, seen = new Set<string>();
   // Câu sinh tự động có thể trùng đề với câu viết tay; giữ câu đầu tiên.
-  const merge = (level: Difficulty) => [...c[level], ...more[level]].filter(([text]) => !seen.has(text) && seen.add(text));
+  const merge = (level: Difficulty) => [...c[level], ...more[level], ...extra[level]].filter(([text]) => !seen.has(text) && seen.add(text));
   return { ...c, EASY: merge('EASY'), MEDIUM: merge('MEDIUM'), HARD: merge('HARD'), EXPERT: merge('EXPERT') };
 });
 

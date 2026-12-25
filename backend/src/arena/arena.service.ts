@@ -6,6 +6,8 @@ import { QuestionService } from '../game/question.service.js';
 import type { MatchType } from '../generated/prisma/client.js';
 import { eloDelta } from '../game/scoring.js';
 import { publicPlayer } from '../players/player.view.js';
+import { BOT_USERNAME } from '../players/system-user.js';
+import { botMove, type BotLevel } from './bot.js';
 import { MatchRoom, TIMINGS, type Outcome, type PlayerCard, type RoomHooks, type Timings } from './match-room.js';
 import { Matchmaker } from './matchmaker.js';
 
@@ -26,6 +28,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   private readonly queue = new Matchmaker();
   private readonly rooms = new Map<string, MatchRoom>();
   private readonly byUser = new Map<string, MatchRoom>();
+  private readonly bots = new Map<string, { userId: string; level: BotLevel; asked: number }>(); // theo mã phòng
   private ticker?: NodeJS.Timeout;
 
   constructor(private readonly db: Db, private readonly questions: QuestionService, private readonly progress: ProgressService) {}
@@ -84,6 +87,28 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     this.byUser.set(userId, room);
     room.join(card);
   }
+  // Luyện tập với máy: đối thủ được ghi rõ là máy, không tính điểm hạng.
+  async startPractice(userId: string, level: BotLevel) {
+    this.assertFree(userId); this.queue.remove(userId);
+    const [card, bot] = [await this.card(userId), await this.bot()];
+    this.assertFree(userId);
+    const room = this.open('PRACTICE', null);
+    this.byUser.set(userId, room);
+    this.bots.set(room.id, { userId: bot.id, level, asked: -1 });
+    room.join(card);
+    room.join({ userId: bot.id, ...publicPlayer(bot) });
+    if (!this.isOnline(userId)) room.disconnect(userId);
+  }
+  private bot() {
+    return this.db.user.upsert({ where: { username: BOT_USERNAME }, update: {}, create: { username: BOT_USERNAME, email: `${BOT_USERNAME}@may.invalid`, displayName: 'Máy luyện tập', avatar: 'robot', passwordHash: '!', banned: true } });
+  }
+  private playBot(room: MatchRoom) {
+    const bot = this.bots.get(room.id), index = room.index;
+    if (!bot || room.phase !== 'question' || bot.asked === index) return;
+    bot.asked = index;
+    const { choice, afterMs } = botMove(bot.level, room.id, room.questions[index]!, room.limitMs);
+    setTimeout(() => room.answer(bot.userId, index, choice), afterMs).unref();
+  }
   // Mở trận của giải đấu. Trả về null nếu một trong hai người còn đang đấu trận khác.
   async openTournamentRoom(userIds: [string, string]): Promise<string | null> {
     const cards = [await this.card(userIds[0], true), await this.card(userIds[1], true)];
@@ -105,7 +130,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   }
   private close(room: MatchRoom) {
     room.dispose();
-    this.rooms.delete(room.id);
+    this.rooms.delete(room.id); this.bots.delete(room.id);
     for (const [userId, r] of this.byUser) if (r === room) this.byUser.delete(userId);
   }
 
@@ -125,14 +150,14 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private readonly hooks: RoomHooks = {
-    changed: room => { for (const id of room.players.keys()) this.send(id, 'arena:state', { searching: null, match: room.viewFor(id) }); },
+    changed: room => { this.playBot(room); for (const id of room.players.keys()) this.send(id, 'arena:state', { searching: null, match: room.viewFor(id) }); },
     closed: room => {
       this.close(room);
       // Trận hủy giữa chừng không tính điểm; đóng luôn bản ghi nếu đã tạo.
       if (room.phase === 'cancelled') this.db.match.updateMany({ where: { id: room.id, status: 'ACTIVE' }, data: { status: 'CANCELLED', finishedAt: new Date() } }).catch(e => this.log.error(e));
     },
     start: async room => {
-      const ids = await this.questions.choose(MATCH_LENGTH, { userIds: [...room.players.keys()] });
+      const bot = this.bots.get(room.id)?.userId, ids = await this.questions.choose(MATCH_LENGTH, { userIds: [...room.players.keys()].filter(id => id !== bot) });
       await this.db.match.create({ data: { id: room.id, type: room.type, status: 'ACTIVE', code: room.code, questionIds: ids,
         participants: { create: [...room.players.values()].map(p => ({ userId: p.card.userId, ratingBefore: p.card.rating })) } } });
       return this.questions.getMany(ids);
@@ -144,16 +169,18 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
   };
   private async save(room: MatchRoom, { results, forfeitedBy }: Outcome) {
     const at = new Date(), players = [...room.players.values()].sort((a, b) => (a.card.userId < b.card.userId ? -1 : 1)); // khóa theo thứ tự cố định để hai trận không chờ nhau
+    const bot = this.bots.get(room.id)?.userId;
     await this.db.$transaction(async tx => {
       const claimed = await tx.match.updateMany({ where: { id: room.id, status: 'ACTIVE' }, data: { status: 'FINISHED', finishedAt: at } });
       if (!claimed.count) throw new Error('Trận đấu đã được đóng trước đó');
-      await tx.gameAnswer.createMany({ data: players.flatMap(p => p.answers.map((a, orderIndex) => ({ ...a, orderIndex, userId: p.card.userId, matchId: room.id, questionId: room.questions[orderIndex]!.id }))) });
+      await tx.gameAnswer.createMany({ data: players.filter(p => p.card.userId !== bot).flatMap(p => p.answers.map((a, orderIndex) => ({ ...a, orderIndex, userId: p.card.userId, matchId: room.id, questionId: room.questions[orderIndex]!.id }))) });
       for (const p of players) {
         const id = p.card.userId, result = results.get(id)!, rival = players.find(x => x !== p)!;
         const ratingDelta = room.type === 'RANKED' ? eloDelta(p.card.rating, rival.card.rating, result) : 0;
         // Bỏ cuộc thì không được cộng điểm hay XP.
         const quit = forfeitedBy === id, score = quit ? 0 : p.score;
-        const { xp } = await this.progress.record(tx, id, { mode: room.type, score, correct: quit ? 0 : p.correct, total: p.answers.length, maxCombo: p.maxCombo, at, result, ratingDelta });
+        // Thắng máy không được thưởng XP thắng trận; máy thì không có tiến độ.
+        const { xp } = id === bot ? { xp: 0 } : await this.progress.record(tx, id, { mode: room.type, score, correct: quit ? 0 : p.correct, total: p.answers.length, maxCombo: p.maxCombo, at, ratingDelta, ...(!bot && { result }) });
         await tx.matchParticipant.update({ where: { matchId_userId: { matchId: room.id, userId: id } }, data: {
           score: p.score, correctCount: p.correct, maxCombo: p.maxCombo, result, forfeited: quit, ratingAfter: Math.max(0, p.card.rating + ratingDelta), xpEarned: xp } });
       }

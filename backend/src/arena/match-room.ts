@@ -54,6 +54,7 @@ export class MatchRoom {
     this.after(this.t.countdownMs, () => this.ask(0));
     this.hooks.changed(this);
   }
+  get limitMs() { return this.limit(this.questions[this.index]!); }
   private limit(q: FullQuestion) { return this.t.questionMs ?? TIME_LIMIT_MS[q.difficulty]; }
   private ask(index: number) {
     this.index = index; this.phase = 'question'; this.startedAt = Date.now();

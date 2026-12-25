@@ -1,13 +1,15 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { ArenaGateway } from '../arena/arena.gateway.js';
 import { AdminOnly, Me } from '../auth/auth.guard.js';
+import { AuthService } from '../auth/auth.service.js';
 import { Cache } from '../core/cache.service.js';
 import { Db } from '../core/db.service.js';
 import { Zod } from '../core/zod.pipe.js';
 import { AuditService } from '../system/audit.service.js';
 import type { User } from '../generated/prisma/client.js';
 import { publicPlayer } from '../players/player.view.js';
+import { REAL_USER } from '../players/system-user.js';
 
 const PAGE = 20;
 const page = z.coerce.number().int().min(1).max(10_000).default(1), text = (max: number, label: string) => z.string().trim().min(1, `Bạn chưa nhập ${label}`).max(max, `${label} quá dài`);
@@ -31,7 +33,7 @@ const duplicate = (message: string) => (e: { code?: string }): never => {
 @AdminOnly()
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly db: Db, private readonly cache: Cache, private readonly gateway: ArenaGateway, private readonly audit: AuditService) {}
+  constructor(private readonly db: Db, private readonly cache: Cache, private readonly gateway: ArenaGateway, private readonly audit: AuditService, private readonly auth: AuthService) {}
 
   @Get('stats')
   stats() { return this.cache.remember('admin:stats', 30, () => this.loadStats()); }
@@ -39,12 +41,12 @@ export class AdminController {
   private async loadStats() {
     const week = new Date(Date.now() - 7 * 86_400_000);
     const [users, newUsers, questions, games, matches, answers, correct, daily, hardest] = await Promise.all([
-      this.db.user.count(), this.db.user.count({ where: { createdAt: { gte: week } } }), this.db.question.count({ where: { active: true } }),
-      this.db.gameSession.count({ where: { status: 'FINISHED' } }), this.db.match.count({ where: { status: 'FINISHED' } }), this.db.gameAnswer.count(), this.db.gameAnswer.count({ where: { correct: true } }),
+      this.db.user.count({ where: REAL_USER }), this.db.user.count({ where: { ...REAL_USER, createdAt: { gte: week } } }), this.db.question.count({ where: { active: true } }),
+      this.db.gameSession.count({ where: { status: 'FINISHED' } }), this.db.match.count({ where: { status: 'FINISHED', type: { not: 'PRACTICE' } } }), this.db.gameAnswer.count(), this.db.gameAnswer.count({ where: { correct: true } }),
       this.db.$queryRaw<{ day: string; games: number; matches: number }[]>`
         SELECT to_char(d, 'DD/MM') AS day,
           (SELECT count(*)::int FROM "GameSession" g WHERE g.status = 'FINISHED' AND ((g."finishedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS games,
-          (SELECT count(*)::int FROM "Match" m WHERE m.status = 'FINISHED' AND ((m."finishedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS matches
+          (SELECT count(*)::int FROM "Match" m WHERE m.status = 'FINISHED' AND m.type::text <> 'PRACTICE' AND ((m."finishedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS matches
         FROM generate_series((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6, (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, interval '1 day') d ORDER BY d`,
       this.db.$queryRaw<{ id: number; text: string; total: number; correct: number }[]>`
         SELECT q.id, q.text, count(*)::int AS total, count(*) FILTER (WHERE a.correct)::int AS correct FROM "GameAnswer" a JOIN "Question" q ON q.id = a."questionId"
@@ -55,17 +57,38 @@ export class AdminController {
 
   @Get('users')
   async users(@Query(new Zod(userQuery)) { page, q }: z.output<typeof userQuery>) {
-    const where = q ? { OR: (['username', 'displayName', 'email'] as const).map(f => ({ [f]: { contains: q, mode: 'insensitive' as const } })) } : {};
+    const where = { ...REAL_USER, ...(q && { OR: (['username', 'displayName', 'email'] as const).map(f => ({ [f]: { contains: q, mode: 'insensitive' as const } })) }) };
     const [total, rows] = await Promise.all([this.db.user.count({ where }), this.db.user.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * PAGE, take: PAGE })]);
     return { total, pages: Math.max(1, Math.ceil(total / PAGE)), rows: rows.map(u => ({ id: u.id, email: u.email, role: u.role, banned: u.banned, gamesPlayed: u.gamesPlayed, createdAt: u.createdAt, ...publicPlayer(u) })) };
   }
   @Patch('users/:id')
   async updateUser(@Me() me: User, @Param('id', ParseUUIDPipe) id: string, @Body(new Zod(userBody)) data: z.output<typeof userBody>) {
     if (id === me.id) throw new ConflictException('Bạn không thể tự đổi quyền hoặc khóa tài khoản của mình');
-    const u = await this.db.user.update({ where: { id }, data }).catch(duplicate(''));
+    const u = await this.db.user.update({ where: { id, ...REAL_USER }, data }).catch(duplicate(''));
     if (data.banned) { await this.db.loginSession.deleteMany({ where: { userId: id } }); this.gateway.kick(id); }
     await this.audit.log(me, `Cập nhật @${u.username}: ${data.role ? `quyền ${data.role}` : ''}${data.banned === undefined ? '' : data.banned ? 'khóa tài khoản' : 'mở khóa'}`);
     return { id: u.id, role: u.role, banned: u.banned };
+  }
+
+  // Người chơi quên mật khẩu: cấp mật khẩu tạm, chỉ hiện một lần. Không dùng được với quản trị viên khác.
+  @Post('users/:id/password') @HttpCode(200)
+  async resetPassword(@Me() me: User, @Param('id', ParseUUIDPipe) id: string) {
+    const u = await this.db.user.findFirst({ where: { id, ...REAL_USER } });
+    if (!u) throw new NotFoundException('Không tìm thấy người chơi này');
+    if (u.role === 'ADMIN') throw new ConflictException('Không đặt lại được mật khẩu của quản trị viên');
+    const password = await this.auth.resetPassword(id);
+    await this.audit.log(me, `Đặt lại mật khẩu của @${u.username}`);
+    return { password };
+  }
+
+  // Câu có tỉ lệ đúng thực tế lệch hẳn với độ khó đang ghi, để quản trị viên xem lại.
+  @Get('questions/misfit')
+  misfit() {
+    return this.cache.remember('admin:misfit', 60, () => this.db.$queryRaw<{ id: number; text: string; difficulty: string; category: string; total: number; correct: number }[]>`
+      WITH s AS (SELECT q.id, q.text, q.difficulty::text AS difficulty, c.name AS category, count(*)::int AS total, count(*) FILTER (WHERE a.correct)::int AS correct,
+        CASE q.difficulty WHEN 'EASY' THEN 0.8 WHEN 'MEDIUM' THEN 0.62 WHEN 'HARD' THEN 0.45 ELSE 0.32 END AS expected
+        FROM "GameAnswer" a JOIN "Question" q ON q.id = a."questionId" JOIN "Category" c ON c.id = q."categoryId" WHERE q.active GROUP BY q.id, c.name HAVING count(*) >= 10)
+      SELECT id, text, difficulty, category, total, correct FROM s WHERE abs(correct::float / total - expected) > 0.3 ORDER BY abs(correct::float / total - expected) DESC, id LIMIT 20`);
   }
 
   @Get('questions')

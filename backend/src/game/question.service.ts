@@ -2,16 +2,17 @@ import { Injectable, NotFoundException, ServiceUnavailableException } from '@nes
 import { Db } from '../core/db.service.js';
 import type { Difficulty } from '../generated/prisma/client.js';
 import type { FullQuestion } from './question.view.js';
-import { pickQuestions } from './selection.js';
+import { kindOf, pickQuestions, type PoolItem } from './selection.js';
 
 @Injectable()
 export class QuestionService {
   constructor(private readonly db: Db) {}
-  pool(categorySlug?: string | null) {
-    return this.db.question.findMany({ where: { active: true, ...(categorySlug && { category: { slug: categorySlug } }) }, select: { id: true, difficulty: true } });
+  async pool(categorySlug?: string | null): Promise<PoolItem[]> {
+    const rows = await this.db.question.findMany({ where: { active: true, ...(categorySlug && { category: { slug: categorySlug } }) }, select: { id: true, difficulty: true, text: true } });
+    return rows.map(({ text, ...q }) => ({ ...q, kind: kindOf(text) }));
   }
   async recentIds(userIds: string[]) {
-    const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 200, select: { questionId: true } });
+    const rows = await this.db.gameAnswer.findMany({ where: { userId: { in: userIds } }, orderBy: { id: 'desc' }, take: 200 * userIds.length, select: { questionId: true } });
     return new Set(rows.map(r => r.questionId));
   }
   async choose(count: number, o: { categorySlug?: string | null; difficulty?: Difficulty | null; userIds?: string[] } = {}) {

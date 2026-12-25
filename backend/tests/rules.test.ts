@@ -7,7 +7,8 @@ import { dayKey, nextDayStart, nextWeekStart, previousDay, previousSeason, seaso
 import { METRICS } from '../src/game/achievements.js';
 import { missionGain, missionsFor } from '../src/game/missions.js';
 import { eloDelta, levelOf, scoreAnswer, tierOf, xpForGame, xpForLevel } from '../src/game/scoring.js';
-import { endlessDifficulty, LEVELS, optionOrder, pickQuestions, type PoolItem } from '../src/game/selection.js';
+import { botMove } from '../src/arena/bot.js';
+import { endlessDifficulty, kindOf, LEVELS, optionOrder, pickQuestions, type PoolItem } from '../src/game/selection.js';
 import { softReset } from '../src/seasons/season.service.js';
 import { buildBracket, placeOfLoser, seedOrder } from '../src/tournaments/bracket.js';
 
@@ -107,4 +108,25 @@ test('ngân hàng câu hỏi hợp lệ', () => {
   }
   for (const a of ACHIEVEMENTS) assert.ok(a[4] in METRICS, a[0]);
   assert.equal(new Set(ACHIEVEMENTS.map(a => a[0])).size, ACHIEVEMENTS.length);
+});
+
+test('một ván không dồn nhiều câu cùng dạng', () => {
+  assert.equal(kindOf('Số tiếp theo của dãy 2, 4, 6, … là số nào?'), kindOf('Số tiếp theo của dãy 91, 80, … là số nào?'));
+  assert.equal(kindOf('Khoa đứng thứ 6 tính từ đầu hàng'), kindOf('Chi đứng thứ 13 tính từ đầu hàng'));
+  assert.notEqual(kindOf('Thủ đô của Canada là thành phố nào?'), kindOf('Ai viết Chiến tranh và hòa bình?'));
+  for (const c of BANK) for (const level of LEVELS) {
+    const pool = c[level].map(([text], id) => ({ id, difficulty: level, kind: kindOf(text) })), types = new Set(pool.map(q => q.kind)).size;
+    for (let n = 0; n < 20; n++) { const ids = pickQuestions(pool, 10, level); assert.equal(new Set(ids.map(id => pool[id]!.kind)).size, Math.min(10, types), `${c.slug} ${level}`); }
+  }
+});
+test('máy luyện tập: chọn đáp án hợp lệ, mức khó đúng nhiều hơn mức dễ', () => {
+  const q = { id: 1, options: ['a', 'b', 'c', 'd'], answerIndex: 2, difficulty: 'MEDIUM' } as any, rate = (level: 'EASY' | 'HARD') => {
+    let right = 0;
+    for (let i = 0; i < 2000; i++) {
+      const m = botMove(level, `phong${i}`, q, 25_000), order = optionOrder(`phong${i}:1`, 4);
+      assert.ok(m.choice >= 0 && m.choice < 4 && m.afterMs > 1000 && m.afterMs < 25_000); right += Number(order[m.choice] === 2);
+    }
+    return right / 2000;
+  };
+  assert.ok(Math.abs(rate('EASY') - 0.45) < 0.06); assert.ok(Math.abs(rate('HARD') - 0.87) < 0.06);
 });
