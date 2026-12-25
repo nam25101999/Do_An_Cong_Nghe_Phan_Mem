@@ -24,6 +24,18 @@
 9. Bảng câu hỏi nhận ra câu mới nhờ lời đề, nên hai câu trùng lời ở hai chủ đề sẽ dùng chung trạng thái.
 10. Chưa có test nào so số liệu giữa hồ sơ, lịch sử, bảng xếp hạng và thống kê.
 
+## Tốc độ các API của bản 0.4.0
+
+Đo lần lượt trên bản production với 20.000 người chơi, 400.000 câu trả lời, 100.000 cặp bạn bè. Tài khoản đo có hơn 180 bạn bè.
+
+| API | Trung vị |
+| --- | --- |
+| Danh sách bạn bè | 16 ms |
+| Hoạt động bạn bè | 31 ms |
+| Bảng xếp hạng bạn bè | 12 đến 17 ms |
+| Thống kê 14 ngày | 8 ms |
+| Dấu hiệu gian lận | 293 ms ở lần đầu, sau đó lấy từ bộ nhớ đệm |
+
 ## Đo tải
 
 Bản production, một tiến trình, máy phát triển Windows, PostgreSQL trong Docker, máy tạo tải chạy cùng máy. Không yêu cầu nào lỗi.

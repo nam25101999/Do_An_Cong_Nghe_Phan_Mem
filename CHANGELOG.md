@@ -2,6 +2,7 @@
 
 ## 0.4.0, 26/12/2026
 
+- Tải sẵn trang trận đấu để vào trận ngay cả khi mạng chậm.
 - Bảng xếp hạng riêng giữa bạn bè. Người bằng điểm được xếp đồng hạng.
 - Hai người mời đấu nhau cùng lúc không còn bị kẹt mỗi người một phòng.
 - Tổng quan mới: khung avatar theo hạng, thanh XP chạy từ mốc cũ, thống kê bảy ngày so với tuần trước, tủ thành tựu, hoạt động bạn bè, bảng dẫn đầu tự cập nhật mỗi 15 giây.

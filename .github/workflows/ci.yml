@@ -33,8 +33,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - run: npm run e2e # dùng Chrome có sẵn trên máy chạy, không phải tải trình duyệt
       - uses: actions/upload-artifact@v5
         if: failure()
         with: { name: ket-qua-test, path: e2e/results, retention-days: 7 }

@@ -111,7 +111,7 @@ test('kết bạn rồi mời đấu', async ({ browser }) => {
   await a.goto('/friends'); await b.goto('/friends');
   await a.getByLabel('Thêm bạn bằng tên đăng nhập').fill(other); await a.getByRole('button', { name: 'Mời', exact: true }).click();
   await b.getByRole('button', { name: 'Chấp nhận' }).click(); // lời mời hiện ra không cần tải lại trang
-  await expect(a.getByRole('button', { name: 'Mời đấu' })).toBeVisible(); await a.waitForTimeout(800);
+  await expect(a.getByRole('button', { name: 'Mời đấu' })).toBeVisible(); await expect(a.locator('[data-sonner-toast]')).toHaveCount(0); // thông báo đang mờ dần thì đo tương phản sẽ sai
   expect(await audit(a, '/friends-full')).toEqual([]);
   await a.getByRole('link', { name: 'Xếp hạng bạn bè' }).click();
   await expect(a.getByRole('button', { name: 'Bạn bè', exact: true })).toHaveAttribute('aria-pressed', 'true'); await expect(a.getByText('Bạn và bạn bè chưa có điểm trên bảng này')).toBeVisible();

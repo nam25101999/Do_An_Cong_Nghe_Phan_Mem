@@ -1,7 +1,6 @@
 'use client';
 import { Bot, Copy, Loader2, Swords, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { FramedAvatar } from '@/components/framed-avatar';
@@ -30,11 +29,11 @@ function InviteFriends() {
   return <section className="panel w-full text-left"><h2 className="border-b px-4 py-3 font-semibold">Mời bạn đang trực tuyến</h2><ul className="divide-y">{list.slice(0, 6).map(f => <li key={f.username} className="flex items-center gap-3 px-4 py-2.5"><FramedAvatar player={f} fx={false} className="size-10 text-xl" /><span className="min-w-0 flex-1 truncate font-semibold">{f.displayName}</span><Button size="sm" variant="outline" onClick={async () => { if (await send('room:invite', { username: f.username })) setSent(s => [...s, f.username]); }}>{sent.includes(f.username) ? 'Mời lại' : 'Mời'}</Button></li>)}</ul></section>;
 }
 export default function ArenaPage() {
-  const { state, receivedAt, online, send, clear } = useArena(), me = useMe().data!, router = useRouter(), [busy, setBusy] = useState(false), [code, setCode] = useState('');
+  const { state, receivedAt, online, send, clear } = useArena(), me = useMe().data!, [busy, setBusy] = useState(false), [code, setCode] = useState('');
   const match = state?.match, run = async (event: string, body?: unknown) => { setBusy(true); await send(event, body); setBusy(false); };
   // Mở từ đường dẫn mời ?ma=ABC123
   useEffect(() => { const c = new URLSearchParams(location.search).get('ma'); if (c) setCode(c.toUpperCase().slice(0, 6)); }, []);
-  useEffect(() => { if (match?.phase === 'cancelled') { toast(match.note ?? 'Phòng đã đóng'); clear(); } else if (match && match.phase !== 'waiting' && match.phase !== 'ended') router.replace('/arena/match'); }, [match, clear, router]);
+  useEffect(() => { if (match?.phase === 'cancelled') { toast(match.note ?? 'Phòng đã đóng'); clear(); } }, [match, clear]); // vào trận thì khung chung của ứng dụng tự chuyển trang
   // Đến từ thẻ “Phòng bạn bè”: cuộn tới đúng khối sau khi trang có nội dung.
   const ready = !!state;
   useEffect(() => { if (ready && location.hash === '#phong') document.getElementById('phong')?.scrollIntoView({ block: 'center' }); }, [ready]);

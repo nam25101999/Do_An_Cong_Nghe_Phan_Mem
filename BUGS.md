@@ -6,9 +6,11 @@
 - Giới hạn theo IP có thể bị né nếu proxy ngoài cùng không ghi đè `X-Forwarded-For`. Đăng nhập, đổi mật khẩu và đăng ký có thêm giới hạn riêng không dựa vào IP.
 - Ai cũng có thể cố ý nhập sai để khóa tạm đăng nhập của một email trong tối đa 10 phút. Phiên đang đăng nhập không bị ảnh hưởng.
 - `npm audit` báo 4 lỗ hổng mức cao trong công cụ dòng lệnh Prisma 7 (`effect`, `mysql2`). Phần này không chạy khi phục vụ người chơi và dự án không dùng MySQL. Bản vá nằm ở Prisma 8, là thay đổi lớn.
+- Trên máy phát triển Windows với Node 24.15.0, `next start` đôi khi tự sập với mã 3221226505 (0xC0000409) trong lúc chạy `npm run e2e`, làm các test sau đó không kết nối được. Đây là lỗi ở tầng mã máy của tiến trình Node, chưa rõ nguyên nhân. Chưa thấy trên GitHub Actions (Linux). Gặp khi chạy 6 luồng test làm máy quá tải, nên đã giảm còn 4 luồng. Nếu còn gặp thì thử nâng Node lên bản 24 mới hơn.
 
 ## Đã sửa
 
+- Trang trận đấu chỉ được tải khi trận đã mở, nên mạng chậm thì mất thời gian của câu đầu.
 - Hai người bạn cùng bấm mời đấu thì cả hai không nhận lời được, vì ai cũng đang ở phòng của mình.
 - Người bằng điểm thấy hạng của mình khác với hạng ghi trên bảng.
 - Tỉ lệ đúng ở tổng quan và theo chủ đề tính cả ván chưa xong.

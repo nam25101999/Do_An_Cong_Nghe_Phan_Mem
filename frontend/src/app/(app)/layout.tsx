@@ -25,7 +25,10 @@ const TITLES = [...NAV.map(([href, label]) => [href, label] as const), ['/game',
 function ArenaNotice() {
   const { state } = useArena(), path = usePathname(), router = useRouter(), match = state?.match, active = !!match && !['ended', 'cancelled'].includes(match.phase);
   const live = active && match.phase !== 'waiting';
-  useEffect(() => { if (live && path !== '/arena/match') router.push('/arena/match'); }, [live, path, router]);
+  // Tải sẵn trang trận đấu, để mạng chậm cũng không mất thời gian trả lời câu đầu.
+  useEffect(() => router.prefetch('/arena/match'), [router]);
+  // Từ trang đấu trường thì thay luôn trang đó, để nút quay lại không đưa về màn chờ.
+  useEffect(() => { if (live && path !== '/arena/match') router[path === '/arena' ? 'replace' : 'push']('/arena/match'); }, [live, path, router]);
   if (path.startsWith('/arena') || !(state?.searching || active)) return null;
   return <div className="border-b border-primary/50 bg-primary/20"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-sm"><span>{state?.searching ? 'Đang tìm đối thủ cho bạn' : `Phòng ${match?.code} đang chờ người vào`}</span><Link href="/arena" className="font-semibold underline underline-offset-4">Mở</Link></div></div>;
 }
