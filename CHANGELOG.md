@@ -2,6 +2,8 @@
 
 ## 0.4.0, 26/12/2026
 
+- Nối lại mạng sau khi trận đã xong thì mở luôn kết quả; trận bị hủy thì có thông báo.
+- Người rớt mạng đúng lúc vào phòng bị xử vắng mặt, đối thủ không phải đấu một mình.
 - Danh sách giải đấu: giải sắp mở lên trước, giải đã hủy chỉ hiện với quản trị viên và người từng đăng ký.
 - Tổng quan ẩn các khối số liệu khi người chơi chưa có ván nào.
 - Cập nhật ba câu Kiến thức: Vịnh Hạ Long, độ cao Fansipan, ảnh hố đen. Migration `knowledge_facts` không đổi đáp án đúng.

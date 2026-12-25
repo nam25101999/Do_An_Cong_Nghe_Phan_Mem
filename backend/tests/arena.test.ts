@@ -153,3 +153,9 @@ test('đổi mật khẩu thì các kết nối mở bằng phiên cũ bị ng�
   const again = (cookie: string) => new Promise<string>(ok => { const s = open(cookie); s.once('connect', () => ok('được')); s.once('connect_error', () => ok('bị chặn')); });
   assert.deepEqual([await again(old), await again(g.api.cookie)], ['bị chặn', 'được']);
 });
+test('rớt mạng đúng lúc vào phòng thì bị xử vắng mặt, đối thủ không phải chờ hết trận', async () => {
+  const host = await gamer('chu_phong_cho'), ghost = await t.player('khach_rot_mang'), { data } = await host.emit('room:create');
+  await t.app.get(ArenaService).joinRoom(ghost.id, data.code); // người này không còn kết nối nào
+  const end = await host.until(s => s.match?.phase === 'ended'), r = (await host.api.get(`/matches/${end.match.id}/result`)).body;
+  assert.deepEqual([r.me.result, r.rival.forfeited], ['WIN', true]);
+});

@@ -77,6 +77,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     const room = this.open('PRIVATE', code);
     this.byUser.set(userId, room);
     room.join(card);
+    if (!this.isOnline(userId)) room.disconnect(userId); // rớt mạng trong lúc đọc dữ liệu
     return { code };
   }
   // Mời một người bạn đang trực tuyến vào phòng riêng của mình.
@@ -103,6 +104,7 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
     this.queue.remove(userId);
     this.byUser.set(userId, room);
     room.join(card);
+    if (!this.isOnline(userId)) room.disconnect(userId);
   }
   // Đấu lại sau trận phòng riêng: người đầu bấm là lời mời, người kia cũng bấm thì vào trận mới.
   async rematch(userId: string, matchId: string) {

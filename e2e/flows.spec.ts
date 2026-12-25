@@ -133,3 +133,17 @@ test('câu trí nhớ: hình hiện trước, biến mất rồi mới có đáp
   await options(page).first().click();
   await expect(page.getByRole('img', { name: /^Hình:/ })).toBeVisible();
 });
+test('rớt mạng tới khi trận xong thì nối lại thấy ngay kết quả', async ({ browser }) => {
+  test.setTimeout(100_000);
+  const page = await newPlayer(browser, 'Mất Mạng'), open: { close: () => Promise<void> }[] = []; let cut = false;
+  await page.routeWebSocket(/\/api\/socket/, ws => { if (cut) { void ws.close(); return; } open.push(ws, ws.connectToServer()); });
+  await page.route(/\/api\/socket/, r => (cut ? r.abort() : r.continue()));
+  await page.goto('/arena');
+  await page.getByRole('button', { name: 'Máy dễ' }).click();
+  await expect(page.getByText('Câu 1 trên 7')).toBeAttached();
+  cut = true; await Promise.all(open.map(ws => ws.close()));
+  await expect(page.getByText('Bạn đang mất kết nối')).toBeVisible();
+  await page.waitForTimeout(23_000); // quá 20 giây vắng mặt thì máy chủ xử thua
+  cut = false;
+  await expect(page).toHaveURL(/\/arena\/results\//); await expect(page.getByText('Trận đấu đã kết thúc khi bạn mất kết nối')).toBeVisible();
+});

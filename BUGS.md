@@ -10,6 +10,8 @@
 
 ## Đã sửa
 
+- Trận kết thúc hoặc bị hủy trong lúc rớt mạng: người chơi bị đưa về trang Đấu trường mà không có lời giải thích.
+- Rớt mạng đúng lúc vào phòng thì không bị tính là vắng mặt.
 - Giải đã hủy chiếm hết trang Giải đấu, giải sắp mở lại xếp theo ngày xa nhất trước.
 - Câu về ảnh hố đen có hai lựa chọn cùng chỉ thiên hà Tiên Nữ; câu Vịnh Hạ Long và Fansipan dùng thông tin cũ.
 - Chín câu mua hàng ghi "3 gói bánh giá 4 nghìn đồng một cái".
