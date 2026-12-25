@@ -2,6 +2,8 @@
 
 ## 0.4.0, 26/12/2026
 
+- Sửa lời chín câu mua hàng: "một gói", "một quyển" thay cho "một cái". Migration `question_wording` chỉ đổi chữ.
+- Thêm test quét mọi API để bảo đảm không đường dẫn nào quên phân quyền.
 - Tải sẵn trang trận đấu để vào trận ngay cả khi mạng chậm.
 - Bảng xếp hạng riêng giữa bạn bè. Người bằng điểm được xếp đồng hạng.
 - Hai người mời đấu nhau cùng lúc không còn bị kẹt mỗi người một phòng.

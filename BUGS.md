@@ -10,6 +10,7 @@
 
 ## Đã sửa
 
+- Chín câu mua hàng ghi "3 gói bánh giá 4 nghìn đồng một cái".
 - Trang trận đấu chỉ được tải khi trận đã mở, nên mạng chậm thì mất thời gian của câu đầu.
 - Hai người bạn cùng bấm mời đấu thì cả hai không nhận lời được, vì ai cũng đang ở phòng của mình.
 - Người bằng điểm thấy hạng của mình khác với hạng ghi trên bảng.

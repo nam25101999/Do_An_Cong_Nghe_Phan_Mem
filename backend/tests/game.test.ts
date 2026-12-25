@@ -47,6 +47,21 @@ test('đoán mật khẩu: bị chặn theo tài khoản dù giả IP khác nhau
   assert.equal((await login('bi_do', 'mat-khau-test', 99)).status, 429, 'đang bị chặn thì đúng mật khẩu cũng phải chờ');
   assert.equal((await login('hang_xom', 'mat-khau-test', 99)).status, 200, 'tài khoản khác không bị ảnh hưởng');
 });
+// Quét mọi đường dẫn thật của máy chủ, nên thêm API mới mà quên phân quyền thì test này báo ngay.
+test('mọi API đều cần đăng nhập, trừ danh sách công khai; API quản trị chặn người chơi', async () => {
+  const stack = t.app.getHttpAdapter().getInstance().router.stack as { route?: { path: string; methods: Record<string, boolean> } }[];
+  const routes = stack.flatMap(l => (l.route ? Object.keys(l.route.methods).map(m => ({ method: m.toUpperCase(), path: l.route!.path.replace(/^\/api/, '') })) : [])).filter(r => r.path.startsWith('/') && !r.path.includes('*'));
+  assert.ok(routes.length > 50, `chỉ thấy ${routes.length} đường dẫn`);
+  const PUBLIC = ['GET /auth/me', 'GET /categories', 'GET /health', 'GET /sample', 'POST /auth/login', 'POST /auth/logout', 'POST /auth/register', 'POST /sample'], ADMIN = ['POST /tournaments', 'DELETE /tournaments/:id'];
+  const x = t.anonymous(), p = await t.player('quet_quyen'), open: string[] = [], leaked: string[] = [];
+  for (const { method, path } of routes) {
+    const name = `${method} ${path}`, url = path.replace(/:\w+/g, '1'), body = method === 'GET' ? undefined : {};
+    if (PUBLIC.includes(name)) { open.push(name); continue; }
+    const r = await x.call(method, url, body); if (r.status !== 401) leaked.push(`${name} khi chưa đăng nhập: ${r.status}`);
+    if (path.startsWith('/admin') || ADMIN.includes(name)) { const q = await p.call(method, url, body); if (q.status !== 403) leaked.push(`${name} với người chơi: ${q.status}`); }
+  }
+  assert.deepEqual(leaked, []); assert.deepEqual(open.sort(), PUBLIC);
+});
 test('chặn người lạ, trang web lạ và người không phải quản trị viên', async () => {
   const x = t.anonymous(), p = await t.player('nguoi_thuong');
   for (const path of ['/daily', '/leaderboard', '/achievements', '/history', '/players/me', '/admin/stats']) assert.equal((await x.get(path)).status, 401, path);

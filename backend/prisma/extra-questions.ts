@@ -148,7 +148,7 @@ const G: Record<string, Record<Difficulty, Row[]>> = {
     EASY: [
       ...gen('to-tru', 9, () => { const a = int(52, 99), b = int(14, 48); return numeric(`${a} − ${b} bằng bao nhiêu?`, a - b, `${a} − ${b} = ${a - b}. Thử lại: ${a - b} + ${b} = ${a}.`, [a - b + 10, a - b - 10, a - b + 2]); }),
       ...gen('to-chia', 9, () => { const a = int(6, 15), b = int(3, 9); return numeric(`${a * b} : ${b} bằng bao nhiêu?`, a, `${b} × ${a} = ${a * b} nên ${a * b} : ${b} = ${a}.`, [a + 1, a - 1, a + 2]); }),
-      ...gen('to-tien', 9, () => { const n = int(2, 6), p = int(3, 9), pay = Math.ceil((n * p + 1) / 10) * 10; return numeric(`Mua ${n} ${one(['quyển vở', 'cây bút', 'hộp sữa', 'gói bánh'])} giá ${p} nghìn đồng một cái, đưa ${pay} nghìn đồng. Được trả lại bao nhiêu?`, pay - n * p, `Tiền hàng là ${n} × ${p} = ${n * p} nghìn, trả lại ${pay} − ${n * p} = ${pay - n * p} nghìn.`, [n * p, pay - p, pay - n * p + 1], ' nghìn đồng'); }),
+      ...gen('to-tien', 9, () => { const n = int(2, 6), p = int(3, 9), pay = Math.ceil((n * p + 1) / 10) * 10, what = one(['quyển vở', 'cây bút', 'hộp sữa', 'gói bánh']); return numeric(`Mua ${n} ${what} giá ${p} nghìn đồng một ${what.split(' ')[0]}, đưa ${pay} nghìn đồng. Được trả lại bao nhiêu?`, pay - n * p, `Tiền hàng là ${n} × ${p} = ${n * p} nghìn, trả lại ${pay} − ${n * p} = ${pay - n * p} nghìn.`, [n * p, pay - p, pay - n * p + 1], ' nghìn đồng'); }),
       ...gen('to-chu-vi', 9, () => { const a = int(4, 25), [n, k] = one([['Hình vuông', 4], ['Tam giác đều', 3], ['Lục giác đều', 6]] as const); return numeric(`${n} có cạnh ${a} cm thì chu vi bằng bao nhiêu?`, a * k, `${n} có ${k} cạnh bằng nhau: ${a} × ${k} = ${a * k} cm.`, [a * (k + 1), a * (k - 1), a * a], ' cm'); }),
     ],
     MEDIUM: [
