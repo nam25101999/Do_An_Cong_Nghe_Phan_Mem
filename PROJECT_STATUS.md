@@ -30,6 +30,6 @@ Cập nhật: 26/12/2026.
 | Bộ test | Số test | Chạy bằng |
 | --- | --- | --- |
 | Máy chủ | 41 | `npm test` |
-| Giao diện trên Chrome | 21 | `npm run e2e` |
+| Giao diện trên Chrome | 24 | `npm run e2e` |
 
 GitHub Actions chạy cả hai bộ ở mỗi lần đẩy lên `main`.

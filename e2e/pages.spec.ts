@@ -1,13 +1,5 @@
-import { audit, expect, PASSWORD, test as base } from './helpers';
+import { adminTest as test, audit, expect } from './helpers';
 
-// Đăng nhập quản trị một lần cho mỗi tiến trình test, vì tài khoản này mở được mọi trang.
-const test = base.extend<object, { admin: string }>({
-  admin: [async ({ playwright }, use, info) => {
-    const file = info.project.outputDir + `/admin-${info.workerIndex}.json`, api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:5183', extraHTTPHeaders: { 'x-forwarded-for': `10.9.9.${info.workerIndex + 1}` } });
-    expect((await api.post('/api/auth/login', { data: { email: 'admin@brainarena.local', password: PASSWORD } })).status()).toBe(200);
-    await api.storageState({ path: file }); await api.dispose(); await use(file);
-  }, { scope: 'worker' }],
-});
 const PUBLIC = ['/', '/login', '/register', '/khong-co-trang-nay'];
 const PRIVATE = ['/dashboard', '/play', '/arena', '/daily', '/leaderboard', '/leaderboard?tab=rating', '/tournaments', '/achievements', '/profile/minhanh', '/settings', '/admin'];
 const SIZES = [[320, 640], [375, 812], [820, 1180], [1440, 900]] as const;

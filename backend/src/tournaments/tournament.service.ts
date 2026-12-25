@@ -72,6 +72,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   async cancel(id: string) {
     const done = await this.db.tournament.updateMany({ where: { id, status: 'OPEN' }, data: { status: 'CANCELLED', finishedAt: new Date() } });
     if (!done.count) throw new ConflictException('Chỉ hủy được giải chưa bắt đầu');
+    return this.db.tournament.findUniqueOrThrow({ where: { id } });
   }
 
   private async start(id: string) {

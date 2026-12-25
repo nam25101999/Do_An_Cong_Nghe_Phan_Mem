@@ -19,5 +19,5 @@ export class TournamentController {
   @AdminOnly() @Post()
   async create(@Me() me: User, @Body(new Zod(body)) data: z.output<typeof body>) { const t = await this.tournaments.create(data); await this.audit.log(me, `Tạo giải đấu “${t.name}”`); return t; }
   @AdminOnly() @Delete(':id')
-  async cancel(@Me() me: User, @Id() id: string) { await this.tournaments.cancel(id); await this.audit.log(me, `Hủy giải đấu ${id}`); return { ok: true }; }
+  async cancel(@Me() me: User, @Id() id: string) { const t = await this.tournaments.cancel(id); await this.audit.log(me, `Hủy giải đấu “${t.name}”`); return { ok: true }; }
 }

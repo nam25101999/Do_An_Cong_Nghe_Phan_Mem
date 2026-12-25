@@ -6,6 +6,14 @@ import { expect, test as base, type Browser, type Page } from '@playwright/test'
 export const test = base.extend<{ noErrors: void }>({ extraHTTPHeaders: async ({}, use) => use(address()), noErrors: [async ({ page }, use) => { const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await use(); expect(errors).toEqual([]); }, { auto: true }] });
 export { expect };
 export const PASSWORD = 'mat-khau-chi-de-test';
+// Đăng nhập quản trị một lần cho mỗi tiến trình test, vì tài khoản này mở được mọi trang.
+export const adminTest = test.extend<object, { admin: string }>({
+  admin: [async ({ playwright }, use, info) => {
+    const file = info.project.outputDir + `/admin-${info.workerIndex}.json`, api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:5183', extraHTTPHeaders: { 'x-forwarded-for': `10.9.9.${info.workerIndex + 1}` } });
+    expect((await api.post('/api/auth/login', { data: { email: 'admin@brainarena.local', password: PASSWORD } })).status()).toBe(200);
+    await api.storageState({ path: file }); await api.dispose(); await use(file);
+  }, { scope: 'worker' }],
+});
 let n = 0;
 export async function register(page: Page, displayName = 'Người Thử') {
   const username = `e${Date.now().toString(36)}${process.pid.toString(36)}${n++}`.slice(-20);
