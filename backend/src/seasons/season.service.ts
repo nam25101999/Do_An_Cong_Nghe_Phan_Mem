@@ -27,6 +27,8 @@ export class SeasonService implements OnModuleInit, OnModuleDestroy {
     return this.db.$transaction(async tx => {
       const claimed = await tx.season.createMany({ data: [{ key, closedAt: now }], skipDuplicates: true });
       if (!claimed.count) return 0;
+      // Khóa mọi người chơi trước khi đọc điểm hạng, để trận đang lưu cùng lúc không bị ghi đè. Thứ tự khóa giống lúc lưu trận.
+      await tx.$queryRaw`SELECT 1 FROM "User" ORDER BY id FOR UPDATE`;
       const played = await tx.user.findMany({
         where: { banned: false, matches: { some: { match: { type: 'RANKED', status: 'FINISHED', finishedAt: { gte: start, lt: end } } } } },
         orderBy: [{ rating: 'desc' }, { wins: 'desc' }, { id: 'asc' }], select: { id: true, rating: true },

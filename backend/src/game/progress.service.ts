@@ -14,7 +14,7 @@ export interface FinishedGame {
 // Nơi duy nhất cộng XP, chuỗi ngày, bảng xếp hạng và mở thành tựu. Luôn chạy trong giao dịch của ván đấu.
 @Injectable()
 export class ProgressService {
-  async record(tx: Tx, userId: string, g: FinishedGame): Promise<{ xp: number }> {
+  async record(tx: Tx, userId: string, g: FinishedGame): Promise<{ xp: number; ratingBefore: number; ratingAfter: number }> {
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
     const u = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const xp = xpForGame(g), today = dayKey(g.at), solo = g.mode === 'SOLO' || g.mode === 'DAILY';
@@ -34,7 +34,7 @@ export class ProgressService {
 
     await this.advanceMissions(tx, userId, g);
     await this.unlock(tx, user, g.at);
-    return { xp };
+    return { xp, ratingBefore: u.rating, ratingAfter: user.rating };
   }
   private async advanceMissions(tx: Tx, userId: string, g: FinishedGame) {
     for (const { period, missions } of missionsFor(g.at)) for (const m of missions) {

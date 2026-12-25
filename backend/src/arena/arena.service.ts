@@ -206,9 +206,9 @@ export class ArenaService implements OnModuleInit, OnModuleDestroy {
         // Bỏ cuộc thì không được cộng điểm hay XP.
         const quit = forfeitedBy === id, score = quit ? 0 : p.score;
         // Thắng máy không được thưởng XP thắng trận; máy thì không có tiến độ.
-        const { xp } = id === bot ? { xp: 0 } : await this.progress.record(tx, id, { mode: room.type, score, correct: quit ? 0 : p.correct, total: p.answers.length, maxCombo: p.maxCombo, at, ratingDelta, ...(!bot && { result }) });
+        const { xp, ...rating } = id === bot ? { xp: 0, ratingBefore: p.card.rating, ratingAfter: p.card.rating } : await this.progress.record(tx, id, { mode: room.type, score, correct: quit ? 0 : p.correct, total: p.answers.length, maxCombo: p.maxCombo, at, ratingDelta, ...(!bot && { result }) });
         await tx.matchParticipant.update({ where: { matchId_userId: { matchId: room.id, userId: id } }, data: {
-          score: p.score, correctCount: p.correct, maxCombo: p.maxCombo, result, forfeited: quit, ratingAfter: Math.max(0, p.card.rating + ratingDelta), xpEarned: xp } });
+          score: p.score, correctCount: p.correct, maxCombo: p.maxCombo, result, forfeited: quit, ...rating, xpEarned: xp } });
       }
     });
   }

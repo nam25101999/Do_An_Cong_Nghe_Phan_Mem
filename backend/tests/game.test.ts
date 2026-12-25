@@ -157,6 +157,14 @@ test('mùa giải: chốt đúng một lần, trao thưởng và co điểm hạ
   const past = (await a.get('/season')).body.past; assert.deepEqual(past, [{ key: 'S2031-03', rank: 1, rating: 1300, tier: 'Vàng', xpReward: 350 }]); assert.ok(users[0]!.xp >= 350);
   assert.equal(users[2]!.xp, 0, 'không đấu hạng thì không có thưởng mùa');
 });
+test('chốt mùa đúng lúc một trận đang lưu thì không mất điểm hạng của trận đó', async () => {
+  const seasons = t.app.get(SeasonService), a = await t.player('mua_dua'), at = new Date('2032-03-15T05:00:00Z');
+  await t.db.match.create({ data: { type: 'RANKED', status: 'FINISHED', finishedAt: at, questionIds: [], participants: { create: [{ userId: a.id, ratingBefore: 1000 }] } } });
+  let locked!: () => void; const ready = new Promise<void>(r => { locked = r; });
+  const saving = t.db.$transaction(async tx => { await tx.user.update({ where: { id: a.id }, data: { rating: 1200 } }); locked(); await new Promise(r => setTimeout(r, 400)); });
+  await ready; await Promise.all([saving, seasons.closePrevious(new Date('2032-04-02T05:00:00Z'))]);
+  assert.equal((await t.db.user.findUniqueOrThrow({ where: { id: a.id } })).rating, 1100);
+});
 test('báo lỗi câu hỏi và theo dõi hệ thống', async () => {
   const p = await t.player('bao_loi'), admin = await t.player('kiem_duyet'); await t.db.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
   const s = (await p.post('/games', { mode: 'ENDLESS' })).body; await play(p, s, () => false);
