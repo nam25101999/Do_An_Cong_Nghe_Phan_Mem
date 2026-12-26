@@ -10,6 +10,8 @@
 
 ## Đã sửa
 
+- Bấm bắt đầu nhiều lần cùng lúc tạo ra nhiều ván cùng chạy.
+- Test câu trí nhớ thỉnh thoảng hỏng trên CI vì dùng danh sách câu còn trong bộ nhớ đệm.
 - Trận kết thúc hoặc bị hủy trong lúc rớt mạng: người chơi bị đưa về trang Đấu trường mà không có lời giải thích.
 - Rớt mạng đúng lúc vào phòng thì không bị tính là vắng mặt.
 - Giải đã hủy chiếm hết trang Giải đấu, giải sắp mở lại xếp theo ngày xa nhất trước.

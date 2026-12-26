@@ -2,6 +2,7 @@
 
 ## 0.4.0, 26/12/2026
 
+- Bấm bắt đầu nhiều lần cùng lúc chỉ mở một ván.
 - Nối lại mạng sau khi trận đã xong thì mở luôn kết quả; trận bị hủy thì có thông báo.
 - Người rớt mạng đúng lúc vào phòng bị xử vắng mặt, đối thủ không phải đấu một mình.
 - Danh sách giải đấu: giải sắp mở lên trước, giải đã hủy chỉ hiện với quản trị viên và người từng đăng ký.

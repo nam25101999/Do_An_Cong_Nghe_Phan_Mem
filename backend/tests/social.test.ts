@@ -73,7 +73,7 @@ test('khung avatar: chỉ dùng được khung đã mở', async () => {
 });
 test('câu trí nhớ: hình bị giấu đúng lúc, trả lời sớm bị từ chối, không mất thời gian trả lời', async () => {
   const p = await t.player('tri_nho'), q = await t.db.question.findFirstOrThrow({ where: { category: { slug: 'tri-nho' }, difficulty: 'EASY' } });
-  await t.db.question.update({ where: { id: q.id }, data: { memorizeMs: 700 } });
+  await t.db.question.update({ where: { id: q.id }, data: { memorizeMs: 700 } }); t.app.get(QuestionService).changed(); // sửa thẳng database nên phải tự xóa bộ nhớ đệm
   const s = (await p.post('/games', { mode: 'SOLO', category: 'tri-nho' })).body; await t.db.gameSession.update({ where: { id: s.id }, data: { questionIds: [q.id, ...Array(9).fill(q.id)], questionStartedAt: new Date(Date.now() + 700) } });
   const early = (await p.get(`/games/${s.id}`)).body.question; assert.ok(early.memory && early.memorizeMs > 0 && early.memorizeMs <= 700 && early.figure === q.figure && early.remainingMs > early.limitMs);
   assert.equal((await p.post(`/games/${s.id}/answer`, { index: 0, choice: 0 })).status, 409);

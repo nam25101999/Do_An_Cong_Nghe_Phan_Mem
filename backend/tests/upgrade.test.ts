@@ -95,3 +95,9 @@ test('ẩn câu hỏi thì ván mới không dùng nữa, dù danh sách câu đ
   assert.ok((await bank.pool()).some(x => x.id === id));
   const iq = await bank.pool('iq'); assert.ok(iq.length > 0 && iq.length < (await bank.pool()).length);
 });
+test('bấm bắt đầu nhiều lần cùng lúc vẫn chỉ có một ván đang chạy', async () => {
+  const p = await t.player('bam_nhanh');
+  const all = await Promise.all(Array.from({ length: 6 }, (_, i) => p.post('/games', { mode: i % 2 ? 'SOLO' : 'ENDLESS' })));
+  assert.ok(all.every(r => r.status < 300), JSON.stringify(all.map(r => r.status)));
+  assert.equal(await t.db.gameSession.count({ where: { userId: p.id, status: 'ACTIVE' } }), 1);
+});

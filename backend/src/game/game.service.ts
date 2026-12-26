@@ -23,16 +23,18 @@ export class GameService {
     return this.open(userId, { mode: 'ENDLESS', lives: ENDLESS_LIVES, questionIds: await this.questions.choose(1, { difficulty: 'EASY', userIds: [userId] }) });
   }
   // Đồng hồ của câu bắt đầu chạy sau khi hết thời gian ghi nhớ, nên với câu trí nhớ mốc này nằm ở tương lai.
-  private async startsAt(questionId: number) { return new Date(Date.now() + ((await this.questions.get(questionId)).memorizeMs ?? 0)); }
+  private async memorizeMs(questionId: number) { return (await this.questions.get(questionId)).memorizeMs ?? 0; }
+  private async startsAt(questionId: number) { return new Date(Date.now() + await this.memorizeMs(questionId)); }
   private async open(userId: string, data: Pick<GameSession, 'mode' | 'questionIds'> & Partial<GameSession>) {
     // Mỗi người chỉ có một ván đang chạy. Lượt sinh tồn dở được chốt điểm, ván chơi đơn dở thì bỏ.
-    for (const run of await this.db.gameSession.findMany({ where: { userId, status: 'ACTIVE', mode: 'ENDLESS' }, select: { id: true } })) await this.quit(userId, run.id);
-    const questionStartedAt = await this.startsAt(data.questionIds[0]!);
-    const [, session] = await this.db.$transaction([
-      this.db.gameSession.updateMany({ where: { userId, status: 'ACTIVE', mode: { not: 'DAILY' } }, data: { status: 'ABANDONED', questionStartedAt: null } }),
-      this.db.gameSession.create({ data: { ...data, userId, questionStartedAt } }),
-    ]);
-    return this.view(session);
+    const memorizeMs = await this.memorizeMs(data.questionIds[0]!);
+    return this.view(await this.db.$transaction(async tx => {
+      // Bấm bắt đầu nhiều lần cùng lúc thì xếp hàng theo từng người, để lần sau thấy được ván của lần trước.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
+      for (const run of await tx.gameSession.findMany({ where: { userId, status: 'ACTIVE', mode: 'ENDLESS' } })) await this.closeIn(tx, run.id, await this.endStatus(tx, run), new Date());
+      await tx.gameSession.updateMany({ where: { userId, status: 'ACTIVE', mode: { not: 'DAILY' } }, data: { status: 'ABANDONED', questionStartedAt: null } });
+      return tx.gameSession.create({ data: { ...data, userId, questionStartedAt: new Date(Date.now() + memorizeMs) } });
+    }));
   }
 
   // Ván chơi đơn hoặc sinh tồn đang dở, để người chơi vào lại được.
@@ -133,20 +135,21 @@ export class GameService {
     await this.db.gameSession.updateMany({ where: { id, status: 'ACTIVE', currentIndex: s.currentIndex, questionStartedAt: null }, data: { questionIds, currentIndex: index, questionStartedAt: await this.startsAt(questionIds[index]!) } });
     return this.state(userId, id);
   }
-  private close(id: string, status: 'ABANDONED' | 'FINISHED', at: Date) {
-    return this.db.$transaction(async tx => {
-      const claimed = await tx.gameSession.updateMany({ where: { id, status: 'ACTIVE' }, data: { status, questionStartedAt: null } });
-      const fresh = await tx.gameSession.findUniqueOrThrow({ where: { id } });
-      return claimed.count && status === 'FINISHED' ? this.finish(tx, fresh, at) : fresh;
-    });
+  private close(id: string, status: 'ABANDONED' | 'FINISHED', at: Date) { return this.db.$transaction(tx => this.closeIn(tx, id, status, at)); }
+  private async closeIn(tx: Tx, id: string, status: 'ABANDONED' | 'FINISHED', at: Date) {
+    const claimed = await tx.gameSession.updateMany({ where: { id, status: 'ACTIVE' }, data: { status, questionStartedAt: null } });
+    const fresh = await tx.gameSession.findUniqueOrThrow({ where: { id } });
+    return claimed.count && status === 'FINISHED' ? this.finish(tx, fresh, at) : fresh;
   }
   // Chơi đơn: bỏ ván, không tính điểm. Sinh tồn và thử thách ngày: chốt điểm hiện có.
   // Lượt sinh tồn chưa trả lời câu nào thì coi như bỏ, để không mở rồi dừng liên tục mà vẫn được tính ván.
+  private async endStatus(tx: Tx, s: GameSession) {
+    return s.mode === 'SOLO' || (s.mode === 'ENDLESS' && !await tx.gameAnswer.count({ where: { sessionId: s.id } })) ? 'ABANDONED' as const : 'FINISHED' as const;
+  }
   async quit(userId: string, id: string) {
     const s = await this.own(userId, id);
     if (s.status !== 'ACTIVE') return this.view(s);
-    const drop = s.mode === 'SOLO' || (s.mode === 'ENDLESS' && !await this.db.gameAnswer.count({ where: { sessionId: id } }));
-    return this.view(await this.close(id, drop ? 'ABANDONED' : 'FINISHED', new Date()));
+    return this.view(await this.close(id, await this.endStatus(this.db, s), new Date()));
   }
 
   private async view(s: GameSession) {
