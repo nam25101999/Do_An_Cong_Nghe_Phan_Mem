@@ -11,6 +11,9 @@
 
 ## Đã sửa
 
+- Quản trị viên mở giải lúc danh sách còn đang tải thì giải mới không hiện ra cho tới khi tải lại trang.
+- Giao diện 2.0 làm máy không có card đồ họa chạy nặng: vòng nét đứt quanh bộ não và hạt sáng bị vẽ lại liên tục.
+- Nút "Mời đấu" bị khóa tới 30 giây dù bạn bè đã trực tuyến.
 - Bấm bắt đầu nhiều lần cùng lúc tạo ra nhiều ván cùng chạy.
 - Test câu trí nhớ thỉnh thoảng hỏng trên CI vì dùng danh sách câu còn trong bộ nhớ đệm.
 - Trận kết thúc hoặc bị hủy trong lúc rớt mạng: người chơi bị đưa về trang Đấu trường mà không có lời giải thích.

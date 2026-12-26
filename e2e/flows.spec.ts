@@ -62,7 +62,7 @@ test('hai người đấu phòng riêng tới hết trận', async ({ browser })
   await Promise.all([playMatch(a, 0), playMatch(b, 1)]);
   await a.waitForTimeout(1500);
   expect(await audit(a, '/arena-results')).toEqual([]);
-  const title = (p: typeof a) => p.getByRole('heading', { level: 1 }).innerText();
+  const title = (p: typeof a) => p.getByRole('heading', { level: 1 }).textContent(); // chữ hiển thị được CSS viết hoa
   await expect(a.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
   await expect(b.getByRole('heading', { level: 1 })).toHaveText(/Chiến thắng!|Thua trận|Hòa/);
   expect([await title(a), await title(b)].sort().join()).toMatch(/^(Chiến thắng!,Thua trận|Hòa,Hòa)$/);
@@ -106,6 +106,7 @@ test('đồng hồ máy người chơi chạy sai thì đếm ngược vẫn the
   expect(Math.abs((Date.parse(nextAt) - Date.now()) / 60_000 - Number(h) * 60 - Number(m))).toBeLessThan(2);
 });
 test('kết bạn rồi mời đấu', async ({ browser }) => {
+  test.setTimeout(90_000); // hai trình duyệt, và trạng thái trực tuyến của bạn bè được cập nhật mỗi 10 giây
   const a = await (await browser.newContext({ extraHTTPHeaders: address() })).newPage(), b = await (await browser.newContext({ extraHTTPHeaders: address() })).newPage();
   await register(a, 'Bạn Một'); const other = await register(b, 'Bạn Hai');
   await a.goto('/friends'); await b.goto('/friends');

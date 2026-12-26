@@ -11,7 +11,7 @@ Cập nhật: 26/12/2026.
 | Chơi đơn, thử thách ngày, sinh tồn | Xong |
 | Đấu 1v1: ghép trận, phòng mã, mất kết nối, hết giờ, bỏ cuộc | Xong |
 | Luyện tập với máy, đấu lại, vào lại ván dở | Xong |
-| Giao diện mới cho mọi trang, từ 320 px đến màn hình lớn | Xong |
+| Giao diện 2.0 cho mọi trang, từ 320 px đến màn hình lớn | Xong |
 | XP, cấp độ, bậc hạng, 18 thành tựu, chuỗi ngày | Xong |
 | Nhiệm vụ ngày và tuần, mùa giải theo tháng | Xong |
 | Giải đấu loại trực tiếp 4, 8, 16 người | Xong |

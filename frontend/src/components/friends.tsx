@@ -11,7 +11,7 @@ import { Skeleton } from './ui/skeleton';
 import { api } from '@/lib/api';
 import { MODE, num, RESULT, when, type Activity, type Friends, type Relation } from '@/lib/types';
 
-export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => api<Friends>('/friends'), staleTime: 10_000, refetchInterval: 30_000 });
+export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => api<Friends>('/friends'), staleTime: 5000, refetchInterval: 10_000 });
 export function useFriendAction() {
   const client = useQueryClient();
   return useMutation({
@@ -33,5 +33,5 @@ export function FriendActivity({ limit = 15, invite }: { limit?: number; invite?
   if (error) return <Failed error={error} retry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-48" />;
   if (!data.length) return <Empty title="Chưa có hoạt động nào trong 7 ngày qua"><p className="text-sm text-muted-foreground">Ván, trận và thành tựu mới của bạn bè sẽ hiện ở đây.</p>{invite && <Button asChild size="sm" variant="outline"><Link href="/friends"><UserPlus />Tìm bạn</Link></Button>}</Empty>;
-  return <ul className="grid gap-1">{data.slice(0, limit).map(a => <li key={a.id}><Link href={`/profile/${a.player.username}`} className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-raised"><FramedAvatar player={a.player} fx={false} className="size-10 text-xl" /><span className="min-w-0 flex-1 text-sm"><strong>{a.player.displayName}</strong> {line(a)}<span className="block text-xs text-muted-foreground">{when(a.at)}</span></span><Icon name={a.kind === 'achievement' ? 'medal' : a.kind === 'match' ? 'swords' : 'brain'} className="size-4 shrink-0 text-violet-soft" /></Link></li>)}</ul>;
+  return <ul className="panel grid gap-1 p-2.5">{data.slice(0, limit).map(a => <li key={a.id}><Link href={`/profile/${a.player.username}`} className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-raised"><FramedAvatar player={a.player} fx={false} className="size-11" /><span className="min-w-0 flex-1 text-sm"><strong>{a.player.displayName}</strong> {line(a)}<span className="block text-xs text-muted-foreground">{when(a.at)}</span></span><Icon name={a.kind === 'achievement' ? 'medal' : a.kind === 'match' ? 'swords' : 'brain'} className="size-4 shrink-0 text-violet-soft" /></Link></li>)}</ul>;
 }

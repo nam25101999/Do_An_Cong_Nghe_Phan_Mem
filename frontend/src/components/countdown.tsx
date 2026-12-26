@@ -10,5 +10,5 @@ export function Countdown({ at, label, onEnd }: { at: string; label: string; onE
   // Hết giờ thì hỏi lại đến khi máy chủ sang mốc mới, vì hai đồng hồ có thể lệch nhau một chút.
   const over = !s;
   useEffect(() => { if (!over) return; onEnd(); const t = setInterval(onEnd, 3000); return () => clearInterval(t); }, [over, onEnd]);
-  return <div className="flex items-center gap-2.5"><span className="text-sm text-muted-foreground">{label}</span><span role="timer" aria-live="off" aria-label={`${label} ${parts[0]} giờ ${parts[1]} phút`} className="flex gap-1 font-display font-bold tabular-nums">{parts.map((p, i) => <span key={i} className="rounded-sm bg-background/70 px-1.5 py-0.5 ring-1 ring-border">{two(p)}</span>)}</span></div>;
+  return <div className="flex items-center gap-2.5"><span className="text-sm text-muted-foreground">{label}</span><span role="timer" aria-live="off" aria-label={`${label} ${parts[0]} giờ ${parts[1]} phút`} className="flex gap-1 font-display text-lg leading-tight font-bold tabular-nums">{parts.map((p, i) => <span key={i} className="well rounded-[5px] px-1.5 py-0.5">{two(p)}</span>)}</span></div>;
 }

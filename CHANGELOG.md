@@ -6,6 +6,20 @@
 - Máy chủ nhận đăng nhập bằng token cho app. Web vẫn dùng cookie như cũ.
 - Thêm `AGENTS.md`: quy tắc cho AI khi làm việc trong dự án.
 
+## Giao diện 2.0, 26/12/2026
+
+Chỉ đổi phần giao diện. API, database và luật tính điểm giữ nguyên.
+
+- Bộ màu, chữ, khối, nút, tab, hộp thoại và ô nhập dựng lại trên một hệ thống chung trong `globals.css`. Chữ tiêu đề dùng Saira Condensed.
+- Thanh điều hướng mới: vạch sáng trượt theo trang, thẻ người chơi có vòng XP, cấp và huy hiệu hạng. Điện thoại có nút Chơi ở giữa thanh dưới.
+- Trang chủ mở đầu bằng bộ não 3D viết thẳng bằng WebGL2, không thêm thư viện. Máy chậm, máy không có WebGL2 và người chọn giảm chuyển động thấy hình tĩnh.
+- Sáu thẻ chế độ, mỗi thẻ có tranh minh họa, màu và phần thưởng riêng.
+- Màn chơi có đồng hồ lớn ở giữa, ánh sáng viền theo đúng sai, chữ báo chuỗi câu đúng. Trận 1v1 có màn đối đầu chia đôi.
+- Trang kết quả có thanh XP và thanh điểm hạng chạy từ mốc trước trận.
+- Mười sáu ảnh đại diện vẽ bằng SVG thay cho emoji, huy hiệu sáu bậc hạng và khung avatar mới.
+- Nhánh giải đấu có đường nối giữa các vòng.
+- Trạng thái trực tuyến của bạn bè cập nhật mỗi 10 giây thay vì 30 giây, nên nút "Mời đấu" mở sớm hơn.
+
 ## 0.4.0, 26/12/2026
 
 - Bấm bắt đầu nhiều lần cùng lúc chỉ mở một ván.

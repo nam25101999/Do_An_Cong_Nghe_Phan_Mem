@@ -9,7 +9,7 @@
 - **Ít lặp câu hỏi**: tránh 200 câu gần nhất thay vì 40.
 - **Câu hỏi đang dùng** được giữ trong bộ nhớ, không đọc lại cả ngân hàng mỗi lần mở ván. Quản trị sửa câu thì xóa ngay.
 - **Trang quản trị** liệt kê câu có tỉ lệ đúng lệch xa độ khó đang ghi.
-- **Chuyển động** dùng CSS cho hiệu ứng lặp và Motion cho hiệu ứng vào trang, tắt khi người dùng chọn giảm chuyển động. Đo trên bản phát triển, luồng chính bận khoảng 4% ở tổng quan và dưới 0,5% ở trang đấu trường và sinh tồn.
+- **Chuyển động** dùng CSS cho hiệu ứng lặp và Motion cho hiệu ứng vào trang, tắt khi người dùng chọn giảm chuyển động. Đo trên bản phát triển, luồng chính bận khoảng 4% ở tổng quan và dưới 0,5% ở trang đấu trường và sinh tồn (số đo của giao diện cũ). Giao diện 2.0 đo trên bản phát triển, Chrome không dùng card đồ họa, tổng CPU của trình duyệt khi trang đứng yên: khoảng 52% một nhân ở tổng quan, 14% ở đấu trường, 11% ở trang Chơi.
 
 ## Mười điểm yếu đã xử lý ở bản 0.4.0
 

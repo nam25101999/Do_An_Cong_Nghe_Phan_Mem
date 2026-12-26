@@ -18,7 +18,7 @@ export function Celebrate({ me, hold }: { me: Me; hold: boolean }) {
   useEffect(() => { if (!show) return; const close = () => setShow(null), t = setTimeout(close, 4500), key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; addEventListener('keydown', key); return () => { clearTimeout(t); removeEventListener('keydown', key); }; }, [show]);
   if (!show) return null;
   const up = show.tier && TIERS[tierIndex(show.tier)]!;
-  return <><Confetti /><div role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md animate-pop items-center gap-4 rounded-xl border border-gold/50 bg-raised p-4 shadow-2xl lg:bottom-8">
-    {up ? <RankBadge fx tier={up.name} className="size-16" /> : <span className="notch grid size-14 shrink-0 place-items-center bg-gold font-display text-2xl font-bold text-background">{show.level}</span>}
-    <div className="min-w-0 flex-1"><p className="font-display text-xl font-bold text-gold">{up ? `Lên hạng ${up.name}!` : `Lên cấp ${show.level}!`}</p><p className="text-sm text-muted-foreground">{up ? 'Bạn vừa vượt mốc điểm hạng mới.' : 'Tiếp tục chơi để mở thêm thành tựu.'}</p></div><Button size="sm" variant="ghost" onClick={() => setShow(null)}>Đóng</Button></div></>;
+  return <><Confetti /><div role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md animate-pop items-center gap-4 plate fixed! p-5 drop-shadow-2xl [--tone:var(--gold)] lg:bottom-8">
+    {up ? <RankBadge fx tier={up.name} className="size-16" /> : <span className="hex grid h-17 w-15 shrink-0 place-items-center bg-linear-to-b from-[#ffe9b0] to-gold font-display text-2xl font-bold text-background">{show.level}</span>}
+    <div className="min-w-0 flex-1"><p className="title text-3xl text-gold">{up ? `Lên hạng ${up.name}!` : `Lên cấp ${show.level}!`}</p><p className="text-sm text-muted-foreground">{up ? 'Bạn vừa vượt mốc điểm hạng mới.' : 'Tiếp tục chơi để mở thêm thành tựu.'}</p></div><Button size="sm" variant="ghost" onClick={() => setShow(null)}>Đóng</Button></div></>;
 }
