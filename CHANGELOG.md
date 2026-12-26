@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## App điện thoại, 26/12/2026
+
+- App Android và iOS trong `mobile/`, dùng chung tài khoản và dữ liệu với web: chơi đơn, thử thách ngày, sinh tồn, đấu 1v1, giải đấu, bạn bè, nhiệm vụ, hồ sơ, cài đặt.
+- Máy chủ nhận đăng nhập bằng token cho app. Web vẫn dùng cookie như cũ.
+- Thêm `AGENTS.md`: quy tắc cho AI khi làm việc trong dự án.
+
 ## 0.4.0, 26/12/2026
 
 - Bấm bắt đầu nhiều lần cùng lúc chỉ mở một ván.

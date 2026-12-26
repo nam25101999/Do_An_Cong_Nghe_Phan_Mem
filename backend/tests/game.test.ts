@@ -39,6 +39,22 @@ test('đăng ký, đăng nhập, đăng xuất và kiểm tra dữ liệu', asyn
   const kept = a.cookie; await a.post('/auth/logout'); a.cookie = kept;
   assert.equal((await a.get('/history')).status, 401, 'phiên đã đăng xuất không dùng lại được');
 });
+test('app điện thoại: đăng nhập bằng token, web không bao giờ nhận token', async () => {
+  const web = await t.player('dung_app'), x = t.anonymous(), body = { email: 'dung_app@test.local', password: 'mat-khau-test' };
+  assert.equal((await x.post('/auth/login', body)).body.token, undefined);
+  const app = t.anonymous(), login = await app.call('POST', '/auth/login', body, { 'x-client': 'mobile' }), token = login.body.token as string;
+  assert.equal(login.status, 200); assert.ok(token); assert.equal(app.cookie, '', 'app không nhận cookie');
+  const as = (value: string, headers = {}) => ({ authorization: `Bearer ${value}`, ...headers });
+  assert.equal((await app.call('GET', '/history', undefined, as(token))).status, 200);
+  assert.equal((await app.call('POST', '/games', { mode: 'SOLO' }, as(token, { origin: 'http://192.168.1.5:5173' }))).status, 201);
+  assert.equal((await web.call('GET', '/history', undefined, as('token-sai'))).status, 401, 'token sai thì không được dùng cookie thay thế');
+  assert.equal((await web.call('POST', '/games', { mode: 'SOLO' }, as('sai', { origin: 'https://trang-la.example' }))).status, 401);
+  const changed = await app.call('POST', '/auth/password', { current: 'mat-khau-test', next: 'mat-khau-moi' }, as(token, { 'x-client': 'mobile' }));
+  assert.equal((await app.call('GET', '/history', undefined, as(token))).status, 401, 'token cũ hết hiệu lực sau khi đổi mật khẩu');
+  assert.equal((await app.call('GET', '/history', undefined, as(changed.body.token))).status, 200);
+  await app.call('POST', '/auth/logout', {}, as(changed.body.token));
+  assert.equal((await app.call('GET', '/history', undefined, as(changed.body.token))).status, 401);
+});
 test('đoán mật khẩu: bị chặn theo tài khoản dù giả IP khác nhau', async () => {
   await t.player('bi_do'); await t.player('hang_xom');
   const x = t.anonymous(), login = (email: string, password: string, i: number) => x.call('POST', '/auth/login', { email: `${email}@test.local`, password }, { 'x-forwarded-for': `9.9.9.${i}` });

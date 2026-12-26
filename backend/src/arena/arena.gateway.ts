@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { WebSocketGateway, WebSocketServer, type OnGatewayConnection, type OnGatewayInit } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
-import { AuthService, readCookie } from '../auth/auth.service.js';
+import { AuthService, readToken } from '../auth/auth.service.js';
 import { BOT_LEVELS } from './bot.js';
 import { ArenaError, ArenaService } from './arena.service.js';
 
@@ -21,7 +21,7 @@ export class ArenaGateway implements OnGatewayInit, OnGatewayConnection {
 
   afterInit(server: Server) {
     server.use((socket, next) => {
-      this.auth.userFrom(readCookie(socket.handshake.headers.cookie)).then(user => {
+      this.auth.userFrom(readToken(socket.handshake.headers)).then(user => {
         if (!user) return next(new Error('Bạn cần đăng nhập'));
         socket.data.userId = user.id;
         next();

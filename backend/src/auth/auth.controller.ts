@@ -7,7 +7,7 @@ import { Zod } from '../core/zod.pipe.js';
 import type { User } from '../generated/prisma/client.js';
 import { publicMe } from '../players/player.view.js';
 import { Me, Public } from './auth.guard.js';
-import { AuthService, COOKIE, readCookie, SESSION_MS } from './auth.service.js';
+import { AuthService, COOKIE, readToken, SESSION_MS } from './auth.service.js';
 
 const password = z.string().min(8, 'Mật khẩu cần ít nhất 8 ký tự').max(128, 'Mật khẩu quá dài');
 const email = z.string().trim().toLowerCase().pipe(z.email('Email không hợp lệ').max(254));
@@ -26,16 +26,16 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public() @Throttle(LIMIT) @Post('register')
-  async register(@Body(new Zod(registerBody)) body: z.output<typeof registerBody>, @Res({ passthrough: true }) res: Response) {
-    return this.signIn(await this.auth.register(body), res);
+  async register(@Body(new Zod(registerBody)) body: z.output<typeof registerBody>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.signIn(await this.auth.register(body), req, res);
   }
   @Public() @Throttle(LIMIT) @Post('login') @HttpCode(200)
-  async login(@Body(new Zod(loginBody)) body: z.output<typeof loginBody>, @Res({ passthrough: true }) res: Response) {
-    return this.signIn(await this.auth.login(body.email, body.password), res);
+  async login(@Body(new Zod(loginBody)) body: z.output<typeof loginBody>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.signIn(await this.auth.login(body.email, body.password), req, res);
   }
   @Public() @Post('logout') @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.auth.closeSession(readCookie(req.headers.cookie));
+    await this.auth.closeSession(readToken(req.headers));
     res.clearCookie(COOKIE, { path: '/' });
     return { ok: true };
   }
@@ -43,9 +43,9 @@ export class AuthController {
   me(@Me() user: User | null) { return { user: user && publicMe(user) }; }
 
   @Throttle(LIMIT) @Post('password') @HttpCode(200)
-  async changePassword(@Me() user: User, @Body(new Zod(passwordBody)) body: z.output<typeof passwordBody>, @Res({ passthrough: true }) res: Response) {
+  async changePassword(@Me() user: User, @Body(new Zod(passwordBody)) body: z.output<typeof passwordBody>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.changePassword(user, body.current, body.next);
-    return this.signIn(user, res); // các thiết bị khác bị đăng xuất
+    return this.signIn(user, req, res); // các thiết bị khác bị đăng xuất
   }
   @Throttle(LIMIT) @Post('delete') @HttpCode(200)
   async deleteAccount(@Me() user: User, @Body(new Zod(deleteBody)) { password }: z.output<typeof deleteBody>, @Res({ passthrough: true }) res: Response) {
@@ -53,8 +53,11 @@ export class AuthController {
     res.clearCookie(COOKIE, { path: '/' });
     return { ok: true };
   }
-  private async signIn(user: User, res: Response) {
-    res.cookie(COOKIE, await this.auth.openSession(user.id), { httpOnly: true, sameSite: 'lax', secure: config.WEB_ORIGIN[0]!.startsWith('https:'), path: '/', maxAge: SESSION_MS });
+  private async signIn(user: User, req: Request, res: Response) {
+    const token = await this.auth.openSession(user.id);
+    // Chỉ app mới nhận token; web luôn dùng cookie httpOnly để mã chạy trong trang không đọc được phiên.
+    if (req.headers['x-client'] === 'mobile') return { user: publicMe(user), token };
+    res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: config.WEB_ORIGIN[0]!.startsWith('https:'), path: '/', maxAge: SESSION_MS });
     return { user: publicMe(user) };
   }
 }

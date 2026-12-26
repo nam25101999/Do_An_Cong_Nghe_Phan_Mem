@@ -12,6 +12,9 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 export function readCookie(header: string | undefined): string | undefined {
   return header?.split(';').map(s => s.trim()).find(s => s.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
 }
+// App điện thoại gửi token qua Authorization. Đã có header này thì bỏ qua cookie, nên trang lạ không mượn được phiên của trình duyệt.
+export const readBearer = (header: string | undefined) => (header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined);
+export const readToken = (headers: { authorization?: string; cookie?: string }) => readBearer(headers.authorization) ?? readCookie(headers.cookie);
 
 @Injectable()
 export class AuthService {

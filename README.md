@@ -24,6 +24,7 @@
 | --- | --- |
 | `frontend/` | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Motion |
 | `backend/` | NestJS, Prisma, PostgreSQL, Socket.IO, Redis (bộ nhớ đệm, không bắt buộc) |
+| `mobile/` | App Android và iOS bằng Expo, React Native. Cách chạy ở [mobile/README.md](mobile/README.md) |
 | `e2e/` | Playwright và axe: luồng chính, tràn khung và trợ năng ở bốn cỡ màn hình |
 
 ## Chạy trên máy
@@ -51,6 +52,8 @@ Muốn thử đấu 1v1 trên một máy, mở `http://localhost:5173` và `http
 | `npm run typecheck` / `npm run lint` | Kiểm tra kiểu dữ liệu / ESLint |
 | `npm run build` rồi `npm start` | Bản production |
 | `npm run db:migrate -w backend` | Tạo migration sau khi sửa `schema.prisma` |
+
+Làm việc cùng AI: quy tắc chung nằm trong [AGENTS.md](AGENTS.md).
 
 ## Cách máy chủ chống gian lận
 

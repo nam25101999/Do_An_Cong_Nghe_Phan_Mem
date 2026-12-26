@@ -39,6 +39,12 @@ test('không đăng nhập hoặc từ trang lạ thì không kết nối đư�
   const outcome = (s: Socket) => new Promise<string>(ok => { s.once('connect_error', () => ok('bị chặn')); s.once('connect', () => ok('kết nối được')); });
   assert.deepEqual(await Promise.all([outcome(open('')), outcome(open(p.cookie, { origin: 'https://trang-la.example' })), outcome(open(p.cookie))]), ['bị chặn', 'bị chặn', 'kết nối được']);
 });
+test('app điện thoại kết nối đấu trường bằng token, token sai thì bị chặn', async () => {
+  const p = await t.player('app_dau'), login = await t.anonymous().call('POST', '/auth/login', { email: 'app_dau@test.local', password: 'mat-khau-test' }, { 'x-client': 'mobile' });
+  const outcome = (s: Socket) => new Promise<string>(ok => { s.once('connect_error', () => ok('bị chặn')); s.once('connect', () => ok('kết nối được')); });
+  const origin = 'http://192.168.1.5:5173'; // Android tự gắn Origin theo địa chỉ máy chủ
+  assert.deepEqual(await Promise.all([outcome(open('', { authorization: `Bearer ${login.body.token}`, origin })), outcome(open(p.cookie, { authorization: 'Bearer sai', origin }))]), ['kết nối được', 'bị chặn']);
+});
 test('ghép trận xếp hạng: cùng câu hỏi, chấm phía máy chủ, cập nhật điểm hạng', async () => {
   const [a, b] = [await gamer('hang_a'), await gamer('hang_b')];
   await a.emit('queue:join'); assert.ok(a.state.searching);
